@@ -8,7 +8,9 @@
     "start": "next start",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:seed-demo": "tsx scripts/seed-demo.ts"
+    "db:seed-demo": "tsx scripts/seed-demo.ts",
+    "db:seed-shows": "tsx scripts/seed-shows.ts",
+    "db:import-posters": "tsx scripts/import-posters.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.7.4",

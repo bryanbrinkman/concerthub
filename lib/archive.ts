@@ -247,6 +247,8 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
           acquiredOn: null,
           acquiredPrice: null,
           privateNotes: null,
+          sourceName: null,
+          sourceUrl: null,
         })) as PosterRow[];
       } catch (err2) {
         console.warn("[archive] legacy poster query also failed:", err2);
@@ -525,22 +527,7 @@ export function archiveCounts(a: ArchiveData) {
 
 export type ArchiveCounts = ReturnType<typeof archiveCounts>;
 
-/** Deterministic gradient for imported entities without artwork. */
-const GRADIENT_KEYS: GradientKey[] = [
-  "aurora",
-  "dusk",
-  "ember",
-  "ocean",
-  "jade",
-  "gold",
-  "midnight",
-  "neon",
-];
-
-export function gradientFor(seedString: string): GradientKey {
-  let hash = 0;
-  for (let i = 0; i < seedString.length; i++) {
-    hash = (hash * 31 + seedString.charCodeAt(i)) | 0;
-  }
-  return GRADIENT_KEYS[Math.abs(hash) % GRADIENT_KEYS.length];
-}
+/** Deterministic gradient for imported entities without artwork.
+ * Re-exported from lib/gradient (extracted so Node scripts can use it
+ * without importing this module's auth dependencies). */
+export { gradientFor } from "@/lib/gradient";

@@ -435,6 +435,54 @@ export async function fetchAttendedShows(
 }
 
 /**
+ * One page of an artist's full gig history
+ * (GET /rest/1.0/search/setlists?artistName=…&p=…) — powers the bulk show
+ * seeder (scripts/seed-shows.ts). Same ImportedShow shape as the
+ * attendance importer so both feed upsertImportedShow.
+ */
+export async function searchArtistSetlists(
+  artistName: string,
+  page = 1,
+): Promise<AttendedResult> {
+  const apiKey = process.env.SETLISTFM_API_KEY;
+  if (!apiKey) {
+    return {
+      ok: false,
+      error:
+        "SETLISTFM_API_KEY is not configured. Add it to .env.local to enable seeding.",
+    };
+  }
+
+  try {
+    const params = new URLSearchParams({ artistName, p: String(page) });
+    const res = await fetch(`${API_BASE}/search/setlists?${params}`, {
+      headers: { "x-api-key": apiKey, Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (res.status === 404) {
+      return { ok: false, error: `No setlists found for "${artistName}".` };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `setlist.fm returned HTTP ${res.status}${res.status === 429 ? " (rate limited — slow down)" : ""}.`,
+      };
+    }
+    const data = (await res.json()) as SfmSearchResponse;
+    return {
+      ok: true,
+      shows: (data.setlist ?? []).map(normalizeImportedShow),
+      total: data.total ?? data.setlist?.length ?? 0,
+      page: data.page ?? page,
+      itemsPerPage: data.itemsPerPage ?? 20,
+    };
+  } catch (error) {
+    console.warn(`[setlistfm] artist search failed for ${artistName}:`, error);
+    return { ok: false, error: "Couldn't reach setlist.fm." };
+  }
+}
+
+/**
  * The setlist a show page should render: the live setlist.fm version when
  * available, otherwise the provided fallback (a seeded setlist in demo mode,
  * undefined for user archives — which renders the empty state).

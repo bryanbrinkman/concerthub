@@ -294,6 +294,11 @@ export const posters = pgTable("poster", {
    * SQL backfill and app writes agree.
    */
   designId: text("design_id"),
+  /* Provenance credit (drizzle/0016): where an imported record's catalog
+     facts came from. Rendered as a visible "Catalog data via …" link on
+     the poster page, so bulk fills always credit their source. */
+  sourceName: text("source_name"),
+  sourceUrl: text("source_url"),
 });
 
 /**

@@ -9,7 +9,12 @@ import * as t from "@/lib/db/schema";
 import { getArchive, posterState } from "@/lib/archive";
 import { setPosterStateAction } from "@/app/manage-actions";
 import type { Edition, PosterState, PosterType } from "@/lib/types";
-import { formatEditionSize, formatShortDate, posterArtistSlug } from "@/lib/utils";
+import {
+  displayHost,
+  formatEditionSize,
+  formatShortDate,
+  posterArtistSlug,
+} from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -310,6 +315,32 @@ export default async function PosterRecordPage({
     }
   }
 
+  // Provenance credit (0016) + Expresso Beans catalog link — isolated so
+  // a pending migration never breaks the page.
+  let credit: { name?: string; url?: string } | null = null;
+  let ebId: number | null = null;
+  if (db) {
+    try {
+      const [src] = await db
+        .select({
+          sourceName: t.posters.sourceName,
+          sourceUrl: t.posters.sourceUrl,
+          expressoBeansId: t.posters.expressoBeansId,
+        })
+        .from(t.posters)
+        .where(eq(t.posters.id, record.id));
+      ebId = src?.expressoBeansId ?? null;
+      if (src?.sourceName || src?.sourceUrl) {
+        credit = {
+          name: src.sourceName ?? undefined,
+          url: src.sourceUrl ?? undefined,
+        };
+      }
+    } catch {
+      // source_* not migrated yet (0016) — credit line stays hidden
+    }
+  }
+
   const edition = record.editions[0];
   const isTour = record.posterType === "tour";
   const isFestival = record.posterType === "festival";
@@ -521,6 +552,36 @@ export default async function PosterRecordPage({
                   Community: {communityHave} collector
                   {communityHave === 1 ? "" : "s"} have this design
                   {communityWant > 0 ? ` · ${communityWant} want it` : ""}
+                </p>
+              ) : null}
+              {credit || ebId ? (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Catalog data via{" "}
+                  {credit ? (
+                    credit.url ? (
+                      <a
+                        href={credit.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        {credit.name ?? displayHost(credit.url)}
+                      </a>
+                    ) : (
+                      credit.name
+                    )
+                  ) : null}
+                  {credit && ebId ? " · " : null}
+                  {ebId ? (
+                    <a
+                      href={`https://www.expressobeans.com/public/detail.php/${ebId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline"
+                    >
+                      Expresso Beans #{ebId}
+                    </a>
+                  ) : null}
                 </p>
               ) : null}
               {record.isOwner ? (

@@ -9,7 +9,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
-import { gradientFor } from "@/lib/archive";
+import { gradientFor } from "@/lib/gradient";
 import { posterArtistSlug } from "@/lib/utils";
 
 /**
