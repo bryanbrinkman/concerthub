@@ -10,7 +10,9 @@ import { getArchive, posterState } from "@/lib/archive";
 import {
   refreshPosterValueAction,
   setPosterStateAction,
+  setPosterValueFromEbayAction,
 } from "@/app/manage-actions";
+import { searchEbayComps } from "@/lib/ebay";
 import type { Edition, PosterState, PosterType } from "@/lib/types";
 import {
   displayHost,
@@ -344,6 +346,12 @@ export default async function PosterRecordPage({
       // source_* not migrated yet (0016) — credit line stays hidden
     }
   }
+
+  // Live eBay asking-price comps (official Browse API). Renders nothing
+  // when EBAY_* keys aren't configured; cached ~6h per query.
+  const comps = await searchEbayComps(
+    [record.artistName, record.title, "poster"].filter(Boolean).join(" "),
+  );
 
   const edition = record.editions[0];
   const isTour = record.posterType === "tour";
@@ -735,6 +743,62 @@ export default async function PosterRecordPage({
                 <p className="mt-3 text-[11px] text-muted-foreground">
                   Price, value, and notes are private — only you can see them.
                 </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {/* Live market comps — asking prices from eBay's official API. */}
+          {comps.ok && comps.items.length > 0 ? (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle>On eBay right now</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2">
+                  {comps.items.slice(0, 4).map((item) => (
+                    <li key={item.url}>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="group flex items-center gap-3"
+                      >
+                        {item.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.imageUrl}
+                            alt=""
+                            loading="lazy"
+                            className="h-10 w-10 shrink-0 rounded border border-white/10 bg-black/40 object-cover"
+                          />
+                        ) : null}
+                        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+                          {item.title}
+                        </span>
+                        <span className="shrink-0 text-sm font-medium tabular-nums">
+                          {item.currency === "USD"
+                            ? formatUsd(item.priceCents)
+                            : `${item.currency} ${Math.round(item.priceCents / 100)}`}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  Live asking prices via eBay — not sold values.
+                  {comps.medianCents
+                    ? ` Median asking: ${formatUsd(comps.medianCents)}.`
+                    : ""}
+                </p>
+                {record.isOwner && mine && comps.medianCents ? (
+                  <form action={setPosterValueFromEbayAction} className="mt-2">
+                    <input type="hidden" name="id" value={mine.id} />
+                    <input type="hidden" name="cents" value={comps.medianCents} />
+                    <Button type="submit" variant="outline" size="sm">
+                      Save {formatUsd(comps.medianCents)} as my est. value
+                    </Button>
+                  </form>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

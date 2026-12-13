@@ -102,6 +102,34 @@ export async function refreshPosterValueAction(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Save an eBay-derived estimate (median asking price from the live comps
+ * card) as the owner's poster value. The number is the owner's own
+ * private field, so accepting the posted cents is equivalent to them
+ * typing it — bounded and owner-scoped all the same.
+ */
+export async function setPosterValueFromEbayAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const cents = Number(formData.get("cents"));
+  const ctx = await requireUserDb();
+  if (!ctx || !id || !Number.isFinite(cents) || cents <= 0 || cents > 1e9) {
+    return;
+  }
+  try {
+    await ctx.db
+      .update(t.posters)
+      .set({
+        valueCents: Math.round(cents),
+        valueSource: "eBay asking (median)",
+        valuedAt: new Date().toISOString(),
+      })
+      .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  } catch {
+    // value_cents not migrated yet (0017)
+  }
+  revalidatePath("/", "layout");
+}
+
 export async function deleteMemoryAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const ctx = await requireUserDb();
