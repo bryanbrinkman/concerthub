@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { currentUserId } from "@/auth";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
+import { getExpressoBeansDetails } from "@/lib/expressobeans";
 
 /** Deletes for user-owned archive items. Ownership enforced in the WHERE. */
 
@@ -64,6 +65,40 @@ export async function setPosterStateAction(formData: FormData) {
     .update(t.posters)
     .set({ state, owned: state !== "want" })
     .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Pull the current Expresso Beans community value for a poster the viewer
+ * owns and store it as the copy's market value. Owner-scoped; best-effort
+ * (missing EB link, unreadable page, or a pending 0017 migration no-op).
+ */
+export async function refreshPosterValueAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const ctx = await requireUserDb();
+  if (!ctx || !id) return;
+
+  const [row] = await ctx.db
+    .select({ ebId: t.posters.expressoBeansId })
+    .from(t.posters)
+    .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  if (!row?.ebId) return;
+
+  const details = await getExpressoBeansDetails(row.ebId);
+  if (!details?.valueUsd) return;
+
+  try {
+    await ctx.db
+      .update(t.posters)
+      .set({
+        valueCents: Math.round(details.valueUsd * 100),
+        valueSource: "Expresso Beans",
+        valuedAt: new Date().toISOString(),
+      })
+      .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  } catch {
+    // value_cents not migrated yet (0017)
+  }
   revalidatePath("/", "layout");
 }
 

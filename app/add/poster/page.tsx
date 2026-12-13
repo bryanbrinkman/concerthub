@@ -258,6 +258,12 @@ export default async function AddPosterPage({
                       className={inputClass}
                     />
                   </Field>
+                  <Field
+                    label="Est. value (private)"
+                    hint="Filled automatically when an Expresso Beans link is attached."
+                  >
+                    <input name="value" placeholder="$250" className={inputClass} />
+                  </Field>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm">
                     <input
                       type="checkbox"

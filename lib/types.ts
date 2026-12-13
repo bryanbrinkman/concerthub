@@ -139,8 +139,12 @@ export interface Poster {
   imageUrl?: string;
   /** Additional detail shots — numbering, signature, foil, condition. */
   imageUrls?: string[];
-  // TODO(api): add market data (avg sale, last sale, have/want counts)
-  // from Expresso Beans once that's worth scraping too.
+  /* Market value — owner-only like acquiredPrice (never render on public
+     surfaces). Cents for integer math; source says where the number came
+     from ("Expresso Beans" | "manual"); valuedAt keeps staleness visible. */
+  valueCents?: number;
+  valueSource?: string;
+  valuedAt?: string;
 }
 
 export type EphemeraKind =

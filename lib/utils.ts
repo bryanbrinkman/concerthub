@@ -119,6 +119,25 @@ export function displayHost(url?: string): string | undefined {
     .replace(/\/+$/, "");
 }
 
+/** "$1,234" from integer cents (whole dollars — estimates, not invoices). */
+export function formatUsd(cents: number): string {
+  return `$${Math.round(cents / 100).toLocaleString("en-US")}`;
+}
+
+/**
+ * Loose money parse → cents: "$1,234.56", "1234", "about $60" all work.
+ * Undefined when there's no plausible dollar figure.
+ */
+export function parseUsdToCents(value?: string | null): number | undefined {
+  if (!value) return undefined;
+  const match = value.replace(/,/g, "").match(/(\d+(?:\.\d{1,2})?)/);
+  if (!match) return undefined;
+  const dollars = Number(match[1]);
+  return Number.isFinite(dollars) && dollars > 0 && dollars < 10_000_000
+    ? Math.round(dollars * 100)
+    : undefined;
+}
+
 /** "2022-09-14" -> "Sep 14, 2022" */
 export function formatShortDate(iso: string): string {
   const [year, month, day] = iso.split("-").map(Number);

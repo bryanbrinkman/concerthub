@@ -299,6 +299,7 @@ export default async function EditPosterPage({
                   poster.framed ||
                   poster.acquiredOn ||
                   poster.acquiredPrice ||
+                  poster.valueCents != null ||
                   poster.privateNotes,
               )}
               className="rounded-lg border border-dashed border-border px-3 py-2"
@@ -336,6 +337,25 @@ export default async function EditPosterPage({
                       name="acquiredPrice"
                       defaultValue={poster.acquiredPrice ?? ""}
                       placeholder="$60"
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field
+                    label="Est. value (private)"
+                    hint={
+                      poster.valueSource && poster.valueSource !== "manual"
+                        ? `Currently via ${poster.valueSource}; editing makes it your own estimate.`
+                        : undefined
+                    }
+                  >
+                    <input
+                      name="value"
+                      defaultValue={
+                        poster.valueCents != null
+                          ? String(Math.round(poster.valueCents / 100))
+                          : ""
+                      }
+                      placeholder="$250"
                       className={inputClass}
                     />
                   </Field>

@@ -16,7 +16,8 @@ import {
   upsertTour,
   type LineupEntry,
 } from "@/lib/upserts";
-import { normalizeUrl } from "@/lib/utils";
+import { normalizeUrl, parseUsdToCents } from "@/lib/utils";
+import { getExpressoBeansDetails } from "@/lib/expressobeans";
 import { parseSetlistFmUrl } from "@/lib/setlistfm";
 import { createShow } from "@/lib/show-create";
 import type { Edition, EphemeraKind } from "@/lib/types";
@@ -407,6 +408,26 @@ export async function addPosterAction(formData: FormData) {
     // poster_design not migrated yet — copy stays unlinked for now
   }
 
+  // EB reference from the prefill field, when one was linked.
+  const expressoBeansId = (() => {
+    const n = Number(str(formData, "expressoBeansId"));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  })();
+
+  // Market value: a typed estimate is kept; when the print is linked to
+  // EB and the number matches EB's community value (or none was typed),
+  // credit EB as the source. The EB page is already cached from prefill.
+  let valueCents = parseUsdToCents(str(formData, "value"));
+  let valueSource = valueCents ? "manual" : undefined;
+  if (expressoBeansId) {
+    const eb = await getExpressoBeansDetails(expressoBeansId);
+    const ebCents = eb?.valueUsd ? Math.round(eb.valueUsd * 100) : undefined;
+    if (ebCents && (!valueCents || valueCents === ebCents)) {
+      valueCents = ebCents;
+      valueSource = "Expresso Beans";
+    }
+  }
+
   const values = {
     userId,
     showId,
@@ -424,11 +445,10 @@ export async function addPosterAction(formData: FormData) {
     imageUrls: imageUrls.length > 1 ? imageUrls.slice(1) : undefined,
     gradient: gradientFor(title),
     editions: [edition],
-    // EB reference from the prefill field, when one was linked.
-    expressoBeansId: (() => {
-      const n = Number(str(formData, "expressoBeansId"));
-      return Number.isFinite(n) && n > 0 ? n : undefined;
-    })(),
+    expressoBeansId,
+    valueCents,
+    valueSource,
+    valuedAt: valueCents ? new Date().toISOString() : undefined,
     // Copy-level collector fields (0014). Price + private notes stay
     // owner-only in every read surface.
     condition: optional(str(formData, "condition")),
@@ -452,6 +472,9 @@ export async function addPosterAction(formData: FormData) {
       acquiredOn: _f,
       acquiredPrice: _g,
       privateNotes: _h,
+      valueCents: _i,
+      valueSource: _j,
+      valuedAt: _k,
       ...legacy
     } = values;
     await db.insert(t.posters).values(legacy);
@@ -533,11 +556,53 @@ export async function updatePosterAction(formData: FormData) {
     // poster_design not migrated yet
   }
 
+  // Market value: keep the source honest — an unchanged number keeps its
+  // stored source/timestamp, a new number becomes a manual estimate, a
+  // cleared field clears the valuation. A form without the field (older
+  // page) leaves the stored value untouched. Guarded read: 0017 pending
+  // must not break edits.
+  let storedValue:
+    | { valueCents: number | null; valueSource: string | null; valuedAt: string | null }
+    | undefined;
+  try {
+    const [v] = await db
+      .select({
+        valueCents: t.posters.valueCents,
+        valueSource: t.posters.valueSource,
+        valuedAt: t.posters.valuedAt,
+      })
+      .from(t.posters)
+      .where(and(eq(t.posters.id, posterId), eq(t.posters.userId, userId)));
+    storedValue = v;
+  } catch {
+    // value_cents not migrated yet (0017)
+  }
+  const valueField = formData.get("value");
+  const newValueCents =
+    valueField === null
+      ? storedValue?.valueCents ?? null
+      : parseUsdToCents(String(valueField)) ?? null;
+  const valueUnchanged =
+    newValueCents != null && newValueCents === (storedValue?.valueCents ?? null);
+
   const set = {
     title,
     designer,
     year,
     notes: optional(str(formData, "notes")) ?? null,
+    valueCents: newValueCents,
+    valueSource:
+      newValueCents == null
+        ? null
+        : valueUnchanged
+          ? storedValue?.valueSource ?? "manual"
+          : "manual",
+    valuedAt:
+      newValueCents == null
+        ? null
+        : valueUnchanged
+          ? storedValue?.valuedAt ?? new Date().toISOString()
+          : new Date().toISOString(),
     owned: str(formData, "state") !== "want",
     state: str(formData, "state") || "own",
     posterType,
@@ -569,6 +634,9 @@ export async function updatePosterAction(formData: FormData) {
       acquiredOn: _f,
       acquiredPrice: _g,
       privateNotes: _h,
+      valueCents: _i,
+      valueSource: _j,
+      valuedAt: _k,
       ...legacy
     } = set;
     await db.update(t.posters).set(legacy).where(where);

@@ -74,6 +74,8 @@ export interface ExpressoBeansDetails extends ExpressoBeansItem {
   widthIn?: number;
   heightIn?: number;
   technique?: string;
+  /** EB's community market value for the print, in whole US dollars. */
+  valueUsd?: number;
 }
 
 /**
@@ -116,7 +118,23 @@ function extractDetails(html: string): Omit<ExpressoBeansDetails, "id" | "url" |
   );
   const technique = techMatch?.[1]?.trim();
 
+  // Market value — EB presents it as a value/avg-price stat derived from
+  // member sales. Try the explicit "Value" label first, then averages,
+  // then the most recent sale. All patterns want a $ amount on the line.
+  const money = String.raw`\$\s*([\d,]+(?:\.\d{1,2})?)`;
+  const valueMatch =
+    text.match(new RegExp(String.raw`(?:Current\s+)?Value\s*[:>]?\s*${money}`, "i")) ??
+    text.match(new RegExp(String.raw`Avg(?:erage)?\.?\s*(?:Sale\s*)?Price\s*[:>]?\s*${money}`, "i")) ??
+    text.match(new RegExp(String.raw`Last\s+(?:Sale|Sold)[^$\n]{0,30}${money}`, "i"));
+  const valueUsd = valueMatch
+    ? Number(valueMatch[1].replace(/,/g, ""))
+    : undefined;
+
   return {
+    valueUsd:
+      valueUsd && Number.isFinite(valueUsd) && valueUsd > 0 && valueUsd < 1_000_000
+        ? valueUsd
+        : undefined,
     runSize:
       runSize && Number.isFinite(runSize) && runSize > 0 && runSize < 100000
         ? runSize

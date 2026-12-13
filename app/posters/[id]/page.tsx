@@ -7,12 +7,16 @@ import { currentUserId } from "@/auth";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { getArchive, posterState } from "@/lib/archive";
-import { setPosterStateAction } from "@/app/manage-actions";
+import {
+  refreshPosterValueAction,
+  setPosterStateAction,
+} from "@/app/manage-actions";
 import type { Edition, PosterState, PosterType } from "@/lib/types";
 import {
   displayHost,
   formatEditionSize,
   formatShortDate,
+  formatUsd,
   posterArtistSlug,
 } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -658,6 +662,8 @@ export default async function PosterRecordPage({
             mine.framed ||
             mine.acquiredOn ||
             mine.acquiredPrice ||
+            mine.valueCents != null ||
+            mine.expressoBeansId ||
             mine.privateNotes) ? (
             <Card>
               <CardHeader className="pb-3">
@@ -691,6 +697,24 @@ export default async function PosterRecordPage({
                       <dd className="min-w-0 flex-1 font-medium">{mine.acquiredPrice}</dd>
                     </div>
                   ) : null}
+                  {mine.valueCents != null ? (
+                    <div className="flex gap-3">
+                      <dt className="w-32 shrink-0 text-muted-foreground">
+                        Est. value
+                      </dt>
+                      <dd className="min-w-0 flex-1 font-medium">
+                        {formatUsd(mine.valueCents)}
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {mine.valueSource === "manual"
+                            ? "your estimate"
+                            : `via ${mine.valueSource ?? "catalog"}`}
+                          {mine.valuedAt
+                            ? ` · ${formatShortDate(mine.valuedAt.slice(0, 10))}`
+                            : ""}
+                        </span>
+                      </dd>
+                    </div>
+                  ) : null}
                   {mine.privateNotes ? (
                     <div className="flex gap-3">
                       <dt className="w-32 shrink-0 text-muted-foreground">Notes</dt>
@@ -698,8 +722,18 @@ export default async function PosterRecordPage({
                     </div>
                   ) : null}
                 </dl>
+                {mine.expressoBeansId ? (
+                  <form action={refreshPosterValueAction} className="mt-3">
+                    <input type="hidden" name="id" value={mine.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      {mine.valueCents != null
+                        ? "Refresh value from Expresso Beans"
+                        : "Pull value from Expresso Beans"}
+                    </Button>
+                  </form>
+                ) : null}
                 <p className="mt-3 text-[11px] text-muted-foreground">
-                  Price and notes are private — only you can see them.
+                  Price, value, and notes are private — only you can see them.
                 </p>
               </CardContent>
             </Card>

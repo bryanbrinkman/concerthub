@@ -5,7 +5,7 @@ import { findArtist, findShow, getArchive, posterState } from "@/lib/archive";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { enrichPosters } from "@/lib/expressobeans";
-import { formatShortDate } from "@/lib/utils";
+import { formatShortDate, formatUsd, parseUsdToCents } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { PosterRack, type RackPoster } from "@/components/poster-rack";
@@ -60,6 +60,18 @@ export default async function MyPostersPage({
     if (p.designer && p.designer !== "Unknown")
       byDesigner.set(p.designer, (byDesigner.get(p.designer) ?? 0) + 1);
   }
+  // Collection valuation — owner-only, like acquiredPrice. Market values
+  // come from Expresso Beans pulls or the owner's own estimates.
+  const valuedOwned = owned.filter((p) => p.valueCents != null);
+  const totalValueCents = valuedOwned.reduce(
+    (sum, p) => sum + (p.valueCents ?? 0),
+    0,
+  );
+  const totalPaidCents = owned.reduce(
+    (sum, p) => sum + (parseUsdToCents(p.acquiredPrice) ?? 0),
+    0,
+  );
+
   const FOUNDING_GOAL = 10;
   const isFoundingCollector = owned.length >= FOUNDING_GOAL;
   const showStats =
@@ -136,7 +148,7 @@ export default async function MyPostersPage({
       {showStats ? (
         <section className="mb-6 space-y-3">
           {/* Collection at a glance */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {(
               [
                 [String(owned.length), "posters owned", "/my-posters"],
@@ -144,6 +156,11 @@ export default async function MyPostersPage({
                 [String(forTrade.length), "for trade or sale", "/my-posters?state=trade"],
                 [String(signedCount), "signed", null],
                 [String(variantCount), "variants", null],
+                [
+                  totalValueCents > 0 ? formatUsd(totalValueCents) : "—",
+                  "est. value (private)",
+                  null,
+                ],
               ] as Array<[string, string, string | null]>
             ).map(([value, label, href]) => {
               const tile = (
@@ -186,6 +203,21 @@ export default async function MyPostersPage({
                   </span>
                 </>
               ) : null}
+            </p>
+          ) : null}
+
+          {/* Valuation detail — private to the owner */}
+          {totalValueCents > 0 ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Estimated value{" "}
+              <span className="text-foreground">{formatUsd(totalValueCents)}</span>{" "}
+              across {valuedOwned.length} of {owned.length} priced print
+              {valuedOwned.length === 1 ? "" : "s"}
+              {totalPaidCents > 0
+                ? ` — you've recorded ${formatUsd(totalPaidCents)} spent`
+                : ""}
+              . Values come from Expresso Beans or your own estimates; only
+              you can see them.
             </p>
           ) : null}
 

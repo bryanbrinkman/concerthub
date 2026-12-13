@@ -12,6 +12,7 @@ interface EbDetails {
   widthIn?: number;
   heightIn?: number;
   technique?: string;
+  valueUsd?: number;
 }
 
 /**
@@ -66,6 +67,7 @@ export function EbPrefillField() {
       fill("widthIn", data.details.widthIn, "width");
       fill("heightIn", data.details.heightIn, "height");
       fill("technique", data.details.technique, "technique");
+      fill("value", data.details.valueUsd, "market value");
 
       setEbId(data.details.id);
       setOk(true);

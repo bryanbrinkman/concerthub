@@ -299,6 +299,12 @@ export const posters = pgTable("poster", {
      the poster page, so bulk fills always credit their source. */
   sourceName: text("source_name"),
   sourceUrl: text("source_url"),
+  /* Market value (drizzle/0017) — owner-only, like acquiredPrice. Cents
+     so collection totals are integer math; source + timestamp keep the
+     number honest ("Expresso Beans" pull vs. a manual estimate). */
+  valueCents: integer("value_cents"),
+  valueSource: text("value_source"),
+  valuedAt: timestamp("valued_at", { mode: "string", withTimezone: true }),
 });
 
 /**
