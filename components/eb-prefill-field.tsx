@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, ExternalLink, Loader2, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/form-controls";
@@ -16,20 +16,54 @@ interface EbDetails {
 }
 
 /**
- * Paste an Expresso Beans item link → fetch its catalog facts → fill the
- * surrounding form's edition-size / dimension / technique inputs (only the
- * ones still empty, so nothing the user typed is clobbered). Also records
- * the EB item id on the poster via a hidden input.
+ * Link a poster to its Expresso Beans record with the collector's own
+ * browser doing the EB visits (EB bot-blocks server fetches — see
+ * docs/eb-probe.md):
+ *  1. "Find on EB" opens EB's search in a new tab, prefilled from the
+ *     form's title + year (setlist-wizard feel, human fetching).
+ *  2. They paste the item URL back — that records the EB id + credit
+ *     link, and we attempt ONE polite server read for the facts.
+ *  3. If EB blocks that read, a paste box appears: they select-all/copy
+ *     the EB page and we parse the pasted text instead — no fetch.
+ * Parsed facts (edition size, dimensions, technique, market value) fill
+ * the surrounding form's EMPTY inputs only.
  */
 export function EbPrefillField() {
   const [url, setUrl] = React.useState("");
+  const [query, setQuery] = React.useState("");
+  const [pageText, setPageText] = React.useState("");
+  const [showPaste, setShowPaste] = React.useState(false);
   const [ebId, setEbId] = React.useState<number | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [ok, setOk] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
 
-  async function lookup() {
+  function formValue(name: string): string {
+    const form = rootRef.current?.closest("form");
+    const el = form?.elements.namedItem(name);
+    return el instanceof HTMLInputElement ? el.value.trim() : "";
+  }
+
+  function openEbSearch() {
+    let q = query.trim();
+    if (!q) {
+      q = [formValue("title"), formValue("year")].filter(Boolean).join(" ");
+      if (q) setQuery(q);
+    }
+    const params = new URLSearchParams({ text: q, class: "0" });
+    window.open(
+      `https://expressobeans.com/public/search.php?${params}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    setMessage(
+      "EB search opened in a new tab — find your print, copy its URL, and paste it here.",
+    );
+    setOk(false);
+  }
+
+  async function lookup(withPageText?: string) {
     if (!url.trim()) return;
     setBusy(true);
     setMessage(null);
@@ -38,13 +72,24 @@ export function EbPrefillField() {
       const res = await fetch("/api/eb-lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify(
+          withPageText ? { url, pageText: withPageText } : { url },
+        ),
       });
       const data = (await res.json()) as {
         details: EbDetails | null;
+        id?: number;
+        blocked?: boolean;
         error?: string;
       };
+
       if (!data.details) {
+        // Bad link → plain error. Good link but blocked read → record the
+        // id anyway and ask for the page text.
+        if (data.blocked && data.id) {
+          setEbId(data.id);
+          setShowPaste(true);
+        }
         setMessage(data.error ?? "Couldn't read that page.");
         return;
       }
@@ -71,11 +116,17 @@ export function EbPrefillField() {
 
       setEbId(data.details.id);
       setOk(true);
-      setMessage(
-        filled.length > 0
-          ? `Filled in ${filled.join(", ")} — double-check before saving.`
-          : "Linked the EB record, but couldn't read edition/size from the page.",
-      );
+      if (filled.length > 0) {
+        setShowPaste(false);
+        setMessage(
+          `Linked EB #${data.details.id} — filled in ${filled.join(", ")}. Double-check before saving.`,
+        );
+      } else {
+        setShowPaste(true);
+        setMessage(
+          `Linked EB #${data.details.id}, but no edition/value details were readable — try pasting the page text below.`,
+        );
+      }
     } catch {
       setMessage("Something went wrong — try again.");
     } finally {
@@ -88,6 +139,24 @@ export function EbPrefillField() {
       {ebId ? <input type="hidden" name="expressoBeansId" value={ebId} /> : null}
       <div className="flex gap-2">
         <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              openEbSearch();
+            }
+          }}
+          placeholder="Band, venue, year…"
+          className={inputClass}
+        />
+        <Button type="button" variant="secondary" onClick={openEbSearch}>
+          <ExternalLink />
+          Find on EB
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => {
@@ -96,7 +165,7 @@ export function EbPrefillField() {
               void lookup();
             }
           }}
-          placeholder="https://www.expressobeans.com/public/detail.php/…"
+          placeholder="Paste the item URL: expressobeans.com/art/… or /detail.php/…"
           autoCapitalize="none"
           spellCheck={false}
           className={inputClass}
@@ -111,6 +180,31 @@ export function EbPrefillField() {
           {busy ? "Reading…" : "Fill details"}
         </Button>
       </div>
+      {showPaste ? (
+        <div className="space-y-1.5 rounded-lg border border-dashed border-border p-2">
+          <p className="text-xs text-muted-foreground">
+            On the EB item page: select all (Ctrl/Cmd-A), copy, and paste here —
+            we&apos;ll read the edition details and value from your paste.
+          </p>
+          <textarea
+            value={pageText}
+            onChange={(e) => setPageText(e.target.value)}
+            rows={3}
+            placeholder="Paste the EB page here…"
+            className="w-full rounded-lg border border-border bg-secondary px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy || pageText.trim().length < 40}
+            onClick={() => void lookup(pageText)}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            Read pasted page
+          </Button>
+        </div>
+      ) : null}
       {message ? (
         <p className={`text-xs ${ok ? "text-emerald-300" : "text-amber-300"}`}>
           {message}

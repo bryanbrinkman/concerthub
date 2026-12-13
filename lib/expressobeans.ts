@@ -55,9 +55,11 @@ function extractImageUrl(html: string): string | undefined {
  * Undefined for anything that doesn't look like an EB detail link.
  */
 export function parseExpressoBeansUrl(url: string): number | undefined {
-  const match = url
-    .trim()
-    .match(/expressobeans\.com\/(?:public\/)?detail\.php\/(\d+)/i);
+  const trimmed = url.trim();
+  const match =
+    trimmed.match(/expressobeans\.com\/(?:public\/)?detail\.php\/(\d+)/i) ??
+    // Canonical URL form used across EB's own nav: /art/<id>/<slug>
+    trimmed.match(/expressobeans\.com\/art\/(\d+)(?:[/?#]|$)/i);
   const id = match ? Number(match[1]) : NaN;
   return Number.isFinite(id) && id > 0 ? id : undefined;
 }
@@ -200,6 +202,37 @@ export async function getExpressoBeansItem(
     console.warn(`[expressobeans] item ${id} fetch failed:`, error);
     return undefined;
   }
+}
+
+/* ---- Human-in-the-browser helpers ----
+ * EB's interior pages sit behind a Cloudflare bot challenge and its
+ * robots.txt opts out of AI access (see docs/eb-probe.md), so this app
+ * NEVER crawls or searches EB server-side. Instead the collector's own
+ * browser does the fetching: we deep-link them into EB's search, they
+ * paste back the item URL (for the id + credit link) and, when our
+ * polite single-page fetch is blocked too, the page text — which we
+ * parse exactly like the fetched HTML. */
+
+/** EB's search page for a query — opened in the USER'S browser. */
+export function ebSearchPageUrl(query: string): string {
+  const params = new URLSearchParams({ text: query, class: "0" });
+  return `${EB_BASE}/public/search.php?${params}`;
+}
+
+/**
+ * Parse catalog facts from EB page content the user pasted (selected-all
+ * page text or raw HTML — extractDetails flattens either). No fetch.
+ */
+export function parseExpressoBeansPaste(
+  id: number,
+  raw: string,
+): ExpressoBeansDetails {
+  return {
+    id,
+    url: expressoBeansItemUrl(id),
+    imageUrl: extractImageUrl(raw),
+    ...extractDetails(raw),
+  };
 }
 
 /** A poster plus whatever Expresso Beans could tell us about it. */
