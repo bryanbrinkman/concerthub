@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { Field, inputClass, selectClass } from "@/components/form-controls";
+import { EbPrefillField } from "@/components/eb-prefill-field";
 import { MultiImageField } from "@/components/multi-image-field";
 import { PosterTargetField } from "@/components/poster-target-field";
 import { updatePosterAction } from "@/app/add/actions";
@@ -151,6 +152,16 @@ export default async function EditPosterPage({
                 Edition &amp; print details — size, run, technique
               </summary>
               <div className="mt-3 space-y-4">
+                <Field
+                  label="Expresso Beans link"
+                  hint={
+                    poster.expressoBeansId
+                      ? `Linked to EB item #${poster.expressoBeansId} — paste a URL to re-link.`
+                      : "Paste the EB item page to link the print and pull edition facts + market value."
+                  }
+                >
+                  <EbPrefillField />
+                </Field>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label="Poster Artist website"

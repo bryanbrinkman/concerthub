@@ -578,12 +578,43 @@ export async function updatePosterAction(formData: FormData) {
     // value_cents not migrated yet (0017)
   }
   const valueField = formData.get("value");
-  const newValueCents =
+  let newValueCents =
     valueField === null
       ? storedValue?.valueCents ?? null
       : parseUsdToCents(String(valueField)) ?? null;
   const valueUnchanged =
     newValueCents != null && newValueCents === (storedValue?.valueCents ?? null);
+  let newValueSource =
+    newValueCents == null
+      ? null
+      : valueUnchanged
+        ? storedValue?.valueSource ?? "manual"
+        : "manual";
+  let newValuedAt =
+    newValueCents == null
+      ? null
+      : valueUnchanged
+        ? storedValue?.valuedAt ?? new Date().toISOString()
+        : new Date().toISOString();
+
+  // EB link from the prefill field (rendered on the edit form too): it only
+  // posts an id after a successful lookup, so absent means leave the stored
+  // link untouched. A fresh link with no value on record pulls EB's
+  // community value right away.
+  const ebIdRaw = formData.get("expressoBeansId");
+  const ebIdNum = Number(ebIdRaw);
+  const newEbId =
+    ebIdRaw !== null && Number.isFinite(ebIdNum) && ebIdNum > 0
+      ? ebIdNum
+      : undefined;
+  if (newValueCents == null && newEbId) {
+    const eb = await getExpressoBeansDetails(newEbId);
+    if (eb?.valueUsd) {
+      newValueCents = Math.round(eb.valueUsd * 100);
+      newValueSource = "Expresso Beans";
+      newValuedAt = new Date().toISOString();
+    }
+  }
 
   const set = {
     title,
@@ -591,18 +622,9 @@ export async function updatePosterAction(formData: FormData) {
     year,
     notes: optional(str(formData, "notes")) ?? null,
     valueCents: newValueCents,
-    valueSource:
-      newValueCents == null
-        ? null
-        : valueUnchanged
-          ? storedValue?.valueSource ?? "manual"
-          : "manual",
-    valuedAt:
-      newValueCents == null
-        ? null
-        : valueUnchanged
-          ? storedValue?.valuedAt ?? new Date().toISOString()
-          : new Date().toISOString(),
+    valueSource: newValueSource,
+    valuedAt: newValuedAt,
+    ...(newEbId ? { expressoBeansId: newEbId } : {}),
     owned: str(formData, "state") !== "want",
     state: str(formData, "state") || "own",
     posterType,
