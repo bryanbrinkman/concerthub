@@ -110,6 +110,29 @@ Five workstreams from the integrity brief, all additive:
 Follow-ups: artist alias table (a-ka names), design-level dedup/merge
 (Phase 3), verification workflow UI (who verifies, evidence links).
 
+### Phase 1.75 — Homepage & visual system  ✅ (shipped)
+- Hero promise ("Every show. Every poster. Every memory."), universal
+  search, three primary actions (Start Collecting / Explore Posters /
+  Import Concert History).
+- Dynamic real-data sections, each hidden until the archive can back it
+  honestly: Recently Added Posters, On This Day, Featured Poster Artist
+  + Featured Collection (deterministic daily rotation), Most Wanted
+  (real distinct-collector want counts), Most Documented Performers,
+  Recently Documented Shows, real 7-day contribution counts. Nothing
+  fabricated; "popular" is labeled "most documented".
+- Theme: warm archival neutrals (artwork carries the color), editorial
+  system-serif display headlines (no build-time font downloads), amber
+  selection color, slightly reduced radii, flat primary CTAs (gradient
+  CTA removed).
+- Poster display: masonry layout option on /posters (true aspect
+  ratios, no crop), lightbox 1:1 zoom toggle in PosterGallery,
+  decoding=async + lazy loading on grids.
+- Accessibility: skip-to-content link, main landmark, prefers-reduced-
+  motion global guard, labeled search input, named image-only links,
+  aria-hidden decorative icons. (Icon buttons were already labeled.)
+Follow-ups: live-breakpoint audit in a running browser (not possible in
+this sandbox), bottom mobile tab bar, next/image migration.
+
 ### Phase 2 — The memory loop (the differentiator)
 Letterboxd's trick: the log entry is personal, the catalog communal.
 - "The night this is from": poster pages surface the owner's memory +

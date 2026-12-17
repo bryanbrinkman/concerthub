@@ -33,9 +33,26 @@ interface WallPoster {
 export default async function PostersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; year?: string; status?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    year?: string;
+    status?: string;
+    layout?: string;
+  }>;
 }) {
-  const { q, year, status } = await searchParams;
+  const { q, year, status, layout } = await searchParams;
+  const masonry = layout === "masonry";
+  // Layout toggle links preserve the active filters.
+  const baseParams = new URLSearchParams();
+  if (q) baseParams.set("q", q);
+  if (year) baseParams.set("year", year);
+  if (status) baseParams.set("status", status);
+  const layoutHref = (l?: string) => {
+    const p = new URLSearchParams(baseParams);
+    if (l) p.set("layout", l);
+    const qs = p.toString();
+    return `/posters${qs ? `?${qs}` : ""}`;
+  };
   const db = getDb();
   const archive = await getArchive();
 
@@ -150,9 +167,30 @@ export default async function PostersPage({
           <option value="sell">For Sale</option>
           <option value="want">Wanted</option>
         </select>
+        {masonry ? <input type="hidden" name="layout" value="masonry" /> : null}
         <Button type="submit" variant="outline">
           Search
         </Button>
+        <div
+          className="ml-auto flex items-center gap-1 text-xs"
+          role="group"
+          aria-label="Gallery layout"
+        >
+          <Link
+            href={layoutHref()}
+            aria-current={!masonry ? "page" : undefined}
+            className={`rounded-md px-2.5 py-1.5 transition-colors ${!masonry ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            Grid
+          </Link>
+          <Link
+            href={layoutHref("masonry")}
+            aria-current={masonry ? "page" : undefined}
+            className={`rounded-md px-2.5 py-1.5 transition-colors ${masonry ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            Masonry
+          </Link>
+        </div>
       </form>
 
       {posters.length === 0 ? (
@@ -164,7 +202,15 @@ export default async function PostersPage({
           actionHref="/add/poster"
         />
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div
+          className={
+            masonry
+              ? // Masonry: CSS columns, each print at its TRUE aspect ratio —
+                // no letterboxing, no cropping, museum-wall rhythm.
+                "columns-2 gap-4 sm:columns-3 lg:columns-4 xl:columns-5 [&>a]:mb-4 [&>a]:break-inside-avoid"
+              : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          }
+        >
           {posters.map((poster) => (
             <Link
               key={poster.id}
@@ -177,7 +223,12 @@ export default async function PostersPage({
                   src={poster.imageUrl}
                   alt={`${poster.title} — art by ${poster.designer}`}
                   loading="lazy"
-                  className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                  decoding="async"
+                  className={
+                    masonry
+                      ? "w-full rounded-lg border border-white/10 bg-black/40 transition-transform duration-300 group-hover:scale-[1.01]"
+                      : "aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                  }
                 />
               ) : (
                 <div className="flex aspect-[3/4] items-center justify-center rounded-lg border border-border bg-secondary p-3 text-center font-mono text-[10px] uppercase text-muted-foreground">

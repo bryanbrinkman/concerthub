@@ -129,6 +129,13 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen antialiased">
+        {/* Keyboard users jump straight past the nav (WCAG 2.4.1). */}
+        <a
+          href="#main-content"
+          className="sr-only z-[100] rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        >
+          Skip to content
+        </a>
         <Sidebar
           counts={counts}
           authEnabled={authEnabled}
@@ -140,7 +147,7 @@ export default async function RootLayout({
               : null
           }
         />
-        <main className="min-h-screen lg:pl-56">
+        <main id="main-content" className="min-h-screen lg:pl-56">
           <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-5 lg:px-6">
             {children}
           </div>
