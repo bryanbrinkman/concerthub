@@ -4,6 +4,7 @@ import * as React from "react";
 import { ImagePlus, Link2, Loader2, Plus, Wand2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { prepareUpload } from "@/lib/client-image";
 import { PerspectiveEditor } from "@/components/perspective-editor";
 
 /**
@@ -37,6 +38,9 @@ export function MultiImageField({
   const [showUrl, setShowUrl] = React.useState(false);
   // Which image URL is open in the straighten (perspective) editor.
   const [editing, setEditing] = React.useState<string | null>(null);
+  // Perceptual hash of the first UPLOADED image (cover) — rides along as
+  // a hidden input for duplicate detection. URL-pasted art has no hash.
+  const [coverHash, setCoverHash] = React.useState("");
   const canUpload = Boolean(CLOUD && PRESET);
 
   const add = (url: string) => {
@@ -45,19 +49,26 @@ export function MultiImageField({
     setUrls((list) => (list.includes(trimmed) ? list : [...list, trimmed]));
   };
 
-  const uploadOne = React.useCallback(async (file: File): Promise<string> => {
-    const body = new FormData();
-    body.append("file", file);
-    body.append("upload_preset", PRESET as string);
-    const res = await fetch(
-      `https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`,
-      { method: "POST", body },
-    );
-    if (!res.ok) throw new Error(`Upload failed (HTTP ${res.status})`);
-    const data = (await res.json()) as { secure_url?: string };
-    if (!data.secure_url) throw new Error("Upload returned no URL");
-    return data.secure_url;
-  }, []);
+  const uploadOne = React.useCallback(
+    async (file: File): Promise<{ url: string; hash: string }> => {
+      // Canvas re-encode first: strips ALL metadata (EXIF/GPS) before the
+      // photo leaves the device, caps dimensions, and computes the
+      // duplicate-detection hash in the same pass.
+      const prepared = await prepareUpload(file);
+      const body = new FormData();
+      body.append("file", prepared.file);
+      body.append("upload_preset", PRESET as string);
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`,
+        { method: "POST", body },
+      );
+      if (!res.ok) throw new Error(`Upload failed (HTTP ${res.status})`);
+      const data = (await res.json()) as { secure_url?: string };
+      if (!data.secure_url) throw new Error("Upload returned no URL");
+      return { url: data.secure_url, hash: prepared.hash };
+    },
+    [],
+  );
 
   const uploadFiles = React.useCallback(
     async (files: File[]) => {
@@ -67,7 +78,9 @@ export function MultiImageField({
       setError(null);
       try {
         for (const file of images) {
-          add(await uploadOne(file));
+          const { url, hash } = await uploadOne(file);
+          add(url);
+          if (hash) setCoverHash((current) => current || hash);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Upload failed");
@@ -84,7 +97,7 @@ export function MultiImageField({
     async (blob: Blob) => {
       const original = editing;
       if (!original) return;
-      const flatUrl = await uploadOne(
+      const { url: flatUrl } = await uploadOne(
         new File([blob], "straightened.jpg", { type: "image/jpeg" }),
       );
       setUrls((list) => list.map((u) => (u === original ? flatUrl : u)));
@@ -104,6 +117,9 @@ export function MultiImageField({
 
   return (
     <div className="space-y-2" onPaste={onPaste}>
+      {urls.length > 0 && coverHash ? (
+        <input type="hidden" name="imageHash" value={coverHash} />
+      ) : null}
       {urls.map((url) => (
         <input key={url} type="hidden" name={name} value={url} />
       ))}

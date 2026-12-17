@@ -20,6 +20,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  real,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
@@ -324,6 +325,21 @@ export const posters = pgTable("poster", {
   acquiredFrom: text("acquired_from"),
   wantPriority: boolean("want_priority"),
   wantedVariant: text("wanted_variant"),
+  /** Perceptual dHash of the cover artwork (drizzle/0021) — 16 hex
+   * chars, browser-computed. Duplicate detection, never identity. */
+  imageHash: text("image_hash"),
+});
+
+/** AI-call usage log (drizzle/0021): rate limiting + cost estimates. */
+export const aiUsage = pgTable("ai_usage", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+  kind: text("kind").notNull().default("poster_analyze"),
+  model: text("model").notNull(),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  estimatedCostCents: real("estimated_cost_cents").notNull().default(0),
+  createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 });
 
 /** Per-user settings (drizzle/0020) — separate table so the auth

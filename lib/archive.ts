@@ -258,6 +258,7 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
           acquiredFrom: null,
           wantPriority: null,
           wantedVariant: null,
+          imageHash: null,
         })) as PosterRow[];
       } catch (err2) {
         console.warn("[archive] legacy poster query also failed:", err2);

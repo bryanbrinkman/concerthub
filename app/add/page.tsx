@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Frame, LogIn } from "lucide-react";
+import { ArrowRight, CalendarDays, Frame, Layers, LogIn } from "lucide-react";
 
 import { getArchive } from "@/lib/archive";
 import { PageHeader } from "@/components/page-header";
@@ -21,6 +21,13 @@ const OPTIONS = [
     title: "Add a poster",
     description:
       "Catalog a print for your rack — upload the art, then the designer, edition, and your copy number.",
+  },
+  {
+    href: "/add/batch",
+    icon: Layers,
+    title: "Batch add posters",
+    description:
+      "Got a stack? Drop a batch of photos and catalog them in one sitting with a review queue.",
   },
 ];
 

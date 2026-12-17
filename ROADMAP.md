@@ -174,6 +174,31 @@ poster pages; memory excerpts in the Explore feed.
 Notifications stay in-app (match banners) by owner preference — no
 emails.
 
+### Phase 2.75 — AI-assisted cataloging  ✅ (shipped; migration 0021)
+Photograph a poster → high-quality entry with minimal typing.
+- Provider abstraction in lib/ai.ts (Anthropic implementation, plain
+  fetch, key server-side only); feature-flagged on ANTHROPIC_API_KEY —
+  the manual form never depends on it, and basic collection management
+  needs no paid API.
+- Upload pipeline: canvas re-encode on-device strips ALL metadata
+  (EXIF/GPS) before upload, caps dimensions, enforces the 20MB limit,
+  and computes a 64-bit perceptual dHash in the same pass.
+- /api/ai-analyze: signed-in only, Cloudinary-URL-validated (no
+  arbitrary external fetching), rate-limited (25/user/day, 300/day
+  global), usage + estimated cost logged to ai_usage (admin readout).
+- Honesty contract: every extracted field carries source (printed on
+  the poster w/ evidence quote vs. inferred) + confidence; the model is
+  instructed to NEVER invent attributions/editions/dates/venues;
+  output is schema-validated, sanitized, junk-performer-filtered, and
+  only ever PREFILLS the form the collector reviews. DB matches and
+  duplicates are labeled separately. Nothing becomes verified data.
+- Duplicate detection: dHash Hamming distance (≤10) + metadata match
+  (performer/year), surfaced as warnings with links.
+- Batch mode: /add/batch review queue — drop up to 20 photos, per-row
+  analyze/edit/save via quickAddPosterAction; works fully manually too.
+Follow-ups: hash backfill for pre-0021 images; show-linking from
+analysis matches; per-field accept-all.
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,

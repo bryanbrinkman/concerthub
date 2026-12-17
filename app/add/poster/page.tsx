@@ -13,6 +13,8 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { Field, inputClass, selectClass } from "@/components/form-controls";
 import { MultiImageField } from "@/components/multi-image-field";
+import { AiAnalyzePanel } from "@/components/ai-analyze-panel";
+import { aiCatalogingEnabled } from "@/lib/ai";
 import { PosterTargetField } from "@/components/poster-target-field";
 import { EbPrefillField } from "@/components/eb-prefill-field";
 import { addPosterAction } from "../actions";
@@ -59,6 +61,7 @@ export default async function AddPosterPage({
             >
               <MultiImageField />
             </Field>
+            <AiAnalyzePanel enabled={aiCatalogingEnabled()} />
             <PosterTargetField
               shows={shows.map((show) => ({
                 id: show.id,

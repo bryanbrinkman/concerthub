@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { KeyRound, LogOut, ShieldCheck, Users } from "lucide-react";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, gte, sql } from "drizzle-orm";
 
 import { currentUserId } from "@/auth";
 import { getDb, type Db } from "@/lib/db";
@@ -175,6 +175,25 @@ export default async function AdminPage({
 
   const db = getDb();
   const viewerId = await currentUserId();
+  // AI cataloging usage (0021) — token-based cost ESTIMATES, not billing.
+  let aiStats: { calls: number; costCents: number } | null = null;
+  if (db) {
+    try {
+      const [row] = await db
+        .select({
+          n: sql<number>`count(*)`,
+          cost: sql<number>`coalesce(sum(${t.aiUsage.estimatedCostCents}), 0)`,
+        })
+        .from(t.aiUsage)
+        .where(gte(t.aiUsage.createdAt, new Date(Date.now() - 30 * 86_400_000)));
+      aiStats = {
+        calls: Number(row?.n ?? 0),
+        costCents: Number(row?.cost ?? 0),
+      };
+    } catch {
+      // ai_usage not migrated yet (0021)
+    }
+  }
   let data: Awaited<ReturnType<typeof loadAdminData>> | null = null;
   if (db) {
     try {
@@ -248,6 +267,14 @@ export default async function AdminPage({
           </Card>
         ))}
       </div>
+
+      {aiStats && aiStats.calls > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          AI cataloging, last 30 days: {aiStats.calls} analyses · estimated
+          cost ≈ ${(aiStats.costCents / 100).toFixed(2)} (token-based
+          estimate, not billing).
+        </p>
+      ) : null}
 
       <section>
         <h2 className="mb-3 text-base font-semibold">Who's signed up</h2>

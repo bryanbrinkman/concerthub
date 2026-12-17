@@ -473,6 +473,10 @@ export async function addPosterAction(formData: FormData) {
     acquiredPrice: optional(str(formData, "acquiredPrice")),
     privateNotes: optional(str(formData, "privateNotes")),
     acquiredFrom: optional(str(formData, "acquiredFrom")),
+    imageHash: (() => {
+      const hash = str(formData, "imageHash");
+      return /^[0-9a-f]{16}$/.test(hash) ? hash : undefined;
+    })(),
   };
   try {
     await db.insert(t.posters).values(values);
@@ -493,6 +497,7 @@ export async function addPosterAction(formData: FormData) {
       valueSource: _j,
       valuedAt: _k,
       acquiredFrom: _l,
+      imageHash: _m,
       ...legacy
     } = values;
     await db.insert(t.posters).values(legacy);
@@ -663,6 +668,9 @@ export async function updatePosterAction(formData: FormData) {
     acquiredPrice: optional(str(formData, "acquiredPrice")) ?? null,
     privateNotes: optional(str(formData, "privateNotes")) ?? null,
     acquiredFrom: optional(str(formData, "acquiredFrom")) ?? null,
+    ...(/^[0-9a-f]{16}$/.test(str(formData, "imageHash"))
+      ? { imageHash: str(formData, "imageHash") }
+      : {}),
   };
   const where = and(eq(t.posters.id, posterId), eq(t.posters.userId, userId));
   try {
@@ -684,6 +692,7 @@ export async function updatePosterAction(formData: FormData) {
       valuedAt: _k,
       updatedAt: _l,
       acquiredFrom: _m,
+      imageHash: _n,
       ...legacy
     } = set;
     await db.update(t.posters).set(legacy).where(where);
@@ -733,4 +742,78 @@ export async function addPhotoAction(formData: FormData) {
 
   revalidatePath("/", "layout");
   redirect(`/shows/${showId}`);
+}
+
+/**
+ * Batch-catalog save: one minimal, user-reviewed poster per uploaded
+ * photo. Returns a result object (no redirect) so the batch review
+ * queue can mark rows saved in place. Everything else about the record
+ * is editable later through the normal edit form.
+ */
+export async function quickAddPosterAction(formData: FormData): Promise<{
+  ok: boolean;
+  id?: string;
+  error?: string;
+}> {
+  const userId = await currentUserId();
+  const db = getDb();
+  if (!userId || !db) return { ok: false, error: "Sign in first." };
+
+  const title = str(formData, "title");
+  if (!title) return { ok: false, error: "A title is required." };
+  const designer = str(formData, "designer") || "Unknown";
+  const yearInput = Number(str(formData, "year"));
+  const year =
+    Number.isFinite(yearInput) && yearInput > 1900 && yearInput < 2100
+      ? yearInput
+      : new Date().getFullYear();
+  const imageUrl = optional(str(formData, "imageUrl"));
+  const hash = str(formData, "imageHash");
+
+  let designId: string | undefined;
+  try {
+    designId = await upsertPosterDesign(db as Db, {
+      posterType: "show",
+      title,
+      designer,
+      year,
+      imageUrl,
+    });
+  } catch {
+    // poster_design not migrated — copy stays unlinked
+  }
+
+  const values = {
+    userId,
+    title,
+    designer,
+    year,
+    owned: true,
+    state: "own",
+    imageUrl,
+    gradient: gradientFor(title + designer),
+    editions: [],
+    designId,
+    imageHash: /^[0-9a-f]{16}$/.test(hash) ? hash : undefined,
+  };
+  try {
+    const inserted = await (db as Db)
+      .insert(t.posters)
+      .values(values)
+      .returning({ id: t.posters.id });
+    revalidatePath("/", "layout");
+    return { ok: true, id: inserted[0]?.id };
+  } catch (error) {
+    if (!isUndefinedColumn(error)) {
+      console.warn("[quick add] failed:", error);
+      return { ok: false, error: "Couldn\'t save — try the full form." };
+    }
+    const { designId: _a, imageHash: _b, ...legacy } = values;
+    const inserted = await (db as Db)
+      .insert(t.posters)
+      .values(legacy)
+      .returning({ id: t.posters.id });
+    revalidatePath("/", "layout");
+    return { ok: true, id: inserted[0]?.id };
+  }
 }
