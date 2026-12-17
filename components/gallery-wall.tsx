@@ -70,14 +70,83 @@ export const wallWidthFor = (item: WallPosterItem): number =>
  * poster's real width/height ratio; `widthOf` supplies its wall width
  * (physical size, or a per-poster override).
  */
+/** Wall style settings — persisted with the layout. Every key maps into
+ * a curated preset; unknown values fall back to the defaults. */
+export interface WallSettings {
+  bg?: string;
+  texture?: string;
+  frame?: string;
+  spacing?: string;
+}
+
+export const WALL_BGS: Record<
+  string,
+  { label: string; top: string; mid: string; floor: string; floor2: string }
+> = {
+  gallery: { label: "Gallery white", top: "#efedea", mid: "#e7e4df", floor: "#cfccc6", floor2: "#b9b6b0" },
+  cream: { label: "Warm cream", top: "#f3ecdd", mid: "#ece3d0", floor: "#d6cbb4", floor2: "#c0b49c" },
+  charcoal: { label: "Charcoal", top: "#2a2724", mid: "#232019", floor: "#1b1816", floor2: "#131110" },
+  sage: { label: "Sage", top: "#dde3d8", mid: "#d2dacb", floor: "#b7c0ae", floor2: "#9aa690" },
+  oxblood: { label: "Oxblood", top: "#4a2026", mid: "#401b20", floor: "#31151a", floor2: "#241012" },
+  navy: { label: "Deep navy", top: "#20283a", mid: "#1b2233", floor: "#141a28", floor2: "#0e1220" },
+};
+
+export const WALL_TEXTURES: Record<string, { label: string; css?: string }> = {
+  none: { label: "Smooth" },
+  linen: {
+    label: "Linen",
+    css: "repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,0.045) 0 1px, transparent 1px 3px)",
+  },
+  plaster: {
+    label: "Plaster",
+    css: "radial-gradient(120% 90% at 30% 10%, rgba(255,255,255,0.10), transparent 60%), radial-gradient(100% 80% at 80% 50%, rgba(0,0,0,0.08), transparent 55%)",
+  },
+};
+
+export const WALL_FRAMES: Record<string, { label: string; className: string }> = {
+  gallery: {
+    label: "White gallery",
+    className: "border-[3px] border-white bg-white ring-1 ring-black/15",
+  },
+  black: {
+    label: "Matte black",
+    className: "border-[4px] border-neutral-900 bg-neutral-900 ring-1 ring-black/40",
+  },
+  walnut: {
+    label: "Walnut",
+    className: "border-[4px] border-[#5b3a24] bg-[#5b3a24] ring-1 ring-black/40",
+  },
+  none: { label: "Frameless", className: "" },
+};
+
+export const WALL_SPACING: Record<string, { label: string; scale: number }> = {
+  tight: { label: "Tight", scale: 0.6 },
+  normal: { label: "Normal", scale: 1 },
+  airy: { label: "Airy", scale: 1.7 },
+};
+
+const bgOf = (s?: WallSettings) => WALL_BGS[s?.bg ?? ""] ?? WALL_BGS.gallery;
+const textureOf = (s?: WallSettings) =>
+  WALL_TEXTURES[s?.texture ?? ""] ?? WALL_TEXTURES.none;
+export const frameClassOf = (s?: WallSettings) =>
+  (WALL_FRAMES[s?.frame ?? ""] ?? WALL_FRAMES.gallery).className;
+const gapScaleOf = (s?: WallSettings) =>
+  (WALL_SPACING[s?.spacing ?? ""] ?? WALL_SPACING.normal).scale;
+const wallBackgroundCss = (s?: WallSettings) => {
+  const bg = bgOf(s);
+  return `linear-gradient(180deg, ${bg.top} 0%, ${bg.mid} ${FLOOR_Y - 0.5}%, ${bg.floor} ${FLOOR_Y}%, ${bg.floor2} 100%)`;
+};
+
 export function autoArrangeWall(
   items: WallPosterItem[],
   aspectOf: (posterId: string) => number = () => POSTER_ASPECT,
   widthOf: (item: WallPosterItem) => number = wallWidthFor,
   /** Fixed posters-per-column; omit for the auto (count-based) salon look. */
   perColumn?: number,
+  /** Spacing multiplier from WallSettings (tight/normal/airy). */
+  gapScale = 1,
 ): WallSlot[] {
-  const baseGapX = 2.2;
+  const baseGapX = 2.2 * gapScale;
   const heightOf = (w: number, aspect: number) => (w / aspect) * WALL_ASPECT;
   const maxColumnH = ART_BOTTOM - ART_TOP;
   // Pack columns denser as the collection grows, so a big wall stays inside
@@ -198,20 +267,27 @@ function orderFromSlots(slots: WallSlot[]): string[] {
 function StaticWall({
   items,
   layout,
+  settings,
 }: {
   items: WallPosterItem[];
   layout: WallSlot[];
+  settings?: WallSettings;
 }) {
   const itemById = new Map(items.map((item) => [item.posterId, item]));
   const slots = layout.filter((s) => itemById.has(s.posterId));
+  const texture = textureOf(settings);
   return (
     <div
       className="relative w-full overflow-hidden rounded-xl border border-white/10 aspect-[8/5]"
-      style={{
-        background: `linear-gradient(180deg, #efedea 0%, #e7e4df ${FLOOR_Y - 0.5}%, #cfccc6 ${FLOOR_Y}%, #b9b6b0 100%)`,
-      }}
+      style={{ background: wallBackgroundCss(settings) }}
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,rgba(255,255,255,0.55),transparent_60%)]" />
+      {texture.css ? (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ backgroundImage: texture.css }}
+        />
+      ) : null}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,rgba(255,255,255,0.4),transparent_60%)]" />
       {slots.map((slot) => {
         const item = itemById.get(slot.posterId);
         if (!item) return null;
@@ -226,7 +302,10 @@ function StaticWall({
               src={item.imageUrl}
               alt={item.title}
               loading="lazy"
-              className="w-full border-[3px] border-white bg-white shadow-[0_9px_22px_-6px_rgba(0,0,0,0.5)] ring-1 ring-black/15"
+              className={cn(
+                "w-full shadow-[0_9px_22px_-6px_rgba(0,0,0,0.5)]",
+                frameClassOf(settings),
+              )}
             />
           </div>
         );
@@ -238,15 +317,17 @@ function StaticWall({
 export function GalleryWall({
   items,
   initialLayout,
+  initialSettings,
   editable,
   onSave,
 }: {
   /** Every poster available for the wall (with artwork). */
   items: WallPosterItem[];
   initialLayout?: WallSlot[];
+  initialSettings?: WallSettings;
   editable?: boolean;
-  /** Server action persisting the layout (signed-in editors only). */
-  onSave?: (layout: WallSlot[]) => Promise<void>;
+  /** Server action persisting the layout + wall style. */
+  onSave?: (layout: WallSlot[], settings: WallSettings) => Promise<void>;
 }) {
   const itemById = React.useMemo(
     () => new Map(items.map((item) => [item.posterId, item])),
@@ -257,23 +338,41 @@ export function GalleryWall({
     const layout =
       initialLayout && initialLayout.length > 0
         ? initialLayout
-        : autoArrangeWall(items);
-    return <StaticWall items={items} layout={layout} />;
+        : autoArrangeWall(
+            items,
+            undefined,
+            undefined,
+            undefined,
+            gapScaleOf(initialSettings),
+          );
+    return (
+      <StaticWall items={items} layout={layout} settings={initialSettings} />
+    );
   }
 
-  return <EditableWall items={items} itemById={itemById} initialLayout={initialLayout} onSave={onSave} />;
+  return (
+    <EditableWall
+      items={items}
+      itemById={itemById}
+      initialLayout={initialLayout}
+      initialSettings={initialSettings}
+      onSave={onSave}
+    />
+  );
 }
 
 function EditableWall({
   items,
   itemById,
   initialLayout,
+  initialSettings,
   onSave,
 }: {
   items: WallPosterItem[];
   itemById: Map<string, WallPosterItem>;
   initialLayout?: WallSlot[];
-  onSave?: (layout: WallSlot[]) => Promise<void>;
+  initialSettings?: WallSettings;
+  onSave?: (layout: WallSlot[], settings: WallSettings) => Promise<void>;
 }) {
   // The wall is an ordered list of poster ids. Positions are DERIVED from
   // that order via autoArrangeWall, so any reorder re-tidies the wall.
@@ -364,16 +463,33 @@ function EditableWall({
     void loadAspects();
   }, [loadAspects]);
 
+  // Wall style (background / texture / frames / spacing) — saved with
+  // the layout and applied live. Declared before the layout memo, which
+  // depends on the spacing setting.
+  const [settings, setSettings] = React.useState<WallSettings>(
+    initialSettings ?? {},
+  );
+  const setStyle = (key: keyof WallSettings, value: string) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+    setDirty(true);
+  };
+
   // Positions derived from order + sizes. Recomputed on any of those (or a
   // new measurement) — this is what makes the wall reflow on reorder.
   const layout = React.useMemo(
     () => {
-      const slots = autoArrangeWall(onWall, aspectOf, widthOf, perColumn ?? undefined);
+      const slots = autoArrangeWall(
+        onWall,
+        aspectOf,
+        widthOf,
+        perColumn ?? undefined,
+        gapScaleOf(settings),
+      );
       return new Map(slots.map((s) => [s.posterId, s]));
     },
     // measured is a dep so tidy heights refine as art loads
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onWall, widthOf, measured, perColumn],
+    [onWall, widthOf, measured, perColumn, settings.spacing],
   );
   const hPctOf = (slot: WallSlot) => (slot.w / aspectOf(slot.posterId)) * WALL_ASPECT;
 
@@ -473,7 +589,16 @@ function EditableWall({
       // Guarantee true aspects before computing the layout we persist, so
       // the saved (and public) wall never has overlapping tall pieces.
       await loadAspects();
-      await onSave(autoArrangeWall(onWall, aspectOf, widthOf, perColumn ?? undefined));
+      await onSave(
+        autoArrangeWall(
+          onWall,
+          aspectOf,
+          widthOf,
+          perColumn ?? undefined,
+          gapScaleOf(settings),
+        ),
+        settings,
+      );
       setDirty(false);
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
@@ -498,12 +623,14 @@ function EditableWall({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Wall background + floor (mirrors the on-screen gradient).
+      // Wall background + floor (mirrors the on-screen gradient + chosen
+      // wall color).
+      const wallBg = bgOf(settings);
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, "#efedea");
-      bg.addColorStop((FLOOR_Y - 0.5) / 100, "#e7e4df");
-      bg.addColorStop(FLOOR_Y / 100, "#cfccc6");
-      bg.addColorStop(1, "#b9b6b0");
+      bg.addColorStop(0, wallBg.top);
+      bg.addColorStop((FLOOR_Y - 0.5) / 100, wallBg.mid);
+      bg.addColorStop(FLOOR_Y / 100, wallBg.floor);
+      bg.addColorStop(1, wallBg.floor2);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
@@ -622,6 +749,49 @@ function EditableWall({
             <Plus />
           </Button>
         </div>
+        <div className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 text-xs">
+          <label className="text-muted-foreground" htmlFor="wall-bg">Wall</label>
+          <select
+            id="wall-bg"
+            value={settings.bg ?? "gallery"}
+            onChange={(e) => setStyle("bg", e.target.value)}
+            className="rounded bg-secondary px-1 py-0.5"
+          >
+            {Object.entries(WALL_BGS).map(([key, bg]) => (
+              <option key={key} value={key}>{bg.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Wall texture"
+            value={settings.texture ?? "none"}
+            onChange={(e) => setStyle("texture", e.target.value)}
+            className="rounded bg-secondary px-1 py-0.5"
+          >
+            {Object.entries(WALL_TEXTURES).map(([key, tx]) => (
+              <option key={key} value={key}>{tx.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Frame style"
+            value={settings.frame ?? "gallery"}
+            onChange={(e) => setStyle("frame", e.target.value)}
+            className="rounded bg-secondary px-1 py-0.5"
+          >
+            {Object.entries(WALL_FRAMES).map(([key, fr]) => (
+              <option key={key} value={key}>{fr.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Spacing"
+            value={settings.spacing ?? "normal"}
+            onChange={(e) => setStyle("spacing", e.target.value)}
+            className="rounded bg-secondary px-1 py-0.5"
+          >
+            {Object.entries(WALL_SPACING).map(([key, sp]) => (
+              <option key={key} value={key}>{sp.label}</option>
+            ))}
+          </select>
+        </div>
         {selected && order.includes(selected) ? (
           <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1">
             <span className="max-w-32 truncate px-1 text-xs text-muted-foreground">
@@ -657,11 +827,15 @@ function EditableWall({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         className="relative w-full select-none overflow-hidden rounded-xl border border-white/10 aspect-[8/5]"
-        style={{
-          background: `linear-gradient(180deg, #efedea 0%, #e7e4df ${FLOOR_Y - 0.5}%, #cfccc6 ${FLOOR_Y}%, #b9b6b0 100%)`,
-        }}
+        style={{ background: wallBackgroundCss(settings) }}
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,rgba(255,255,255,0.55),transparent_60%)]" />
+        {textureOf(settings).css ? (
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{ backgroundImage: textureOf(settings).css }}
+          />
+        ) : null}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_60%_at_50%_0%,rgba(255,255,255,0.4),transparent_60%)]" />
         {onWall.map((item, index) => {
           const slot = layout.get(item.posterId);
           if (!slot) return null;
@@ -701,7 +875,10 @@ function EditableWall({
                     setMeasured((n) => n + 1);
                   }
                 }}
-                className="w-full border-[3px] border-white bg-white shadow-[0_9px_22px_-6px_rgba(0,0,0,0.5)] ring-1 ring-black/15"
+                className={cn(
+                  "w-full shadow-[0_9px_22px_-6px_rgba(0,0,0,0.5)]",
+                  frameClassOf(settings),
+                )}
               />
               {/* Hover delete — take the piece off the wall; the scene
                   re-tidies around the gap. stopPropagation so the click

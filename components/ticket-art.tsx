@@ -3,9 +3,12 @@ import type { GradientKey } from "@/lib/types";
 
 /**
  * Default artwork for shows with no poster/photo: a vintage ticket stub.
- * Cream paper, colored venue band, dot-matrix mono type, SEC/ROW/SEAT grid,
- * perforation + barcode. Seat numbers are deterministic per show id so the
- * stub is stable across renders.
+ * Cream paper, colored venue band, dot-matrix mono type, perforation +
+ * barcode. DECORATIVE: a SEC/ROW/SEAT grid renders ONLY when real seat
+ * data exists (parsed from the collector's actual ticket ephemera) —
+ * seat/row/section information is never fabricated, and stubs without
+ * real data carry a "commemorative" label so generated keepsake art is
+ * never mistaken for ticket memorabilia.
  */
 
 const BAND_COLORS: Record<GradientKey, string> = {
@@ -28,7 +31,7 @@ function hash(seed: string): number {
 }
 
 interface TicketArtProps {
-  /** Stable seed for the fake section/row/seat/serial numbers. */
+  /** Stable seed for the decorative serial number. */
   seedId: string;
   artist: string;
   venue?: string;
@@ -39,8 +42,8 @@ interface TicketArtProps {
   /** Top small line; falls back to the classic "An Evening With". */
   tourLine?: string;
   gradient: GradientKey;
-  /** Real seat data (parsed from a ticket ephemera item) overrides the
-   * generated numbers. */
+  /** Real seat data (parsed from a ticket ephemera item) — the ONLY
+   * source of seat info; nothing is generated when these are absent. */
   sec?: string;
   row?: string;
   seat?: string;
@@ -64,16 +67,14 @@ export function TicketArt({
   className,
 }: TicketArtProps) {
   const h = hash(seedId);
-  const sec = realSec ?? String(100 + (h % 300));
-  const row = realRow ?? String(1 + ((h >> 3) % 30));
-  const seat = realSeat ?? String(1 + ((h >> 7) % 28));
   const serial = String(h % 100000000).padStart(8, "0");
-  const grid: Array<[string, string]> = [
-    ["SEC", sec],
-    ["ROW", row],
-    ["SEAT", seat],
-  ];
+  // Seat info renders only from REAL ticket data — never invented.
+  const grid: Array<[string, string]> = [];
+  if (realSec) grid.push(["SEC", realSec]);
+  if (realRow) grid.push(["ROW", realRow]);
+  if (realSeat) grid.push(["SEAT", realSeat]);
   if (price) grid.push(["PRICE", price]);
+  const hasRealStub = grid.length > 0;
 
   return (
     <div
@@ -113,23 +114,29 @@ export function TicketArt({
             {cityLine.toUpperCase()}
           </p>
         ) : null}
-        <div
-          className={cn(
-            "my-[1.5%] grid w-full border-y border-zinc-900/25 py-[2%]",
-            grid.length === 4 ? "grid-cols-4" : "grid-cols-3",
-          )}
-        >
-          {grid.map(([label, value]) => (
-            <div key={label}>
-              <p className="text-[clamp(0.26rem,3cqw,0.45rem)] tracking-[0.2em] text-zinc-500">
-                {label}
-              </p>
-              <p className="text-[clamp(0.4rem,4.6cqw,0.7rem)] font-bold">
-                {value}
-              </p>
-            </div>
-          ))}
-        </div>
+        {hasRealStub ? (
+          <div
+            className="my-[1.5%] grid w-full border-y border-zinc-900/25 py-[2%]"
+            style={{ gridTemplateColumns: `repeat(${grid.length}, 1fr)` }}
+          >
+            {grid.map(([label, value]) => (
+              <div key={label}>
+                <p className="text-[clamp(0.26rem,3cqw,0.45rem)] tracking-[0.2em] text-zinc-500">
+                  {label}
+                </p>
+                <p className="text-[clamp(0.4rem,4.6cqw,0.7rem)] font-bold">
+                  {value}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="my-[1.5%] w-full border-y border-zinc-900/25 py-[2%]">
+            <p className="text-[clamp(0.26rem,3cqw,0.45rem)] tracking-[0.2em] text-zinc-500">
+              COMMEMORATIVE STUB · NOT AN ORIGINAL TICKET
+            </p>
+          </div>
+        )}
         <p className="w-full text-[clamp(0.32rem,3.8cqw,0.58rem)] font-bold tracking-[0.12em]">
           {dateLine.toUpperCase()}
           {timeLine ? ` · ${timeLine.toUpperCase()}` : ""}

@@ -349,6 +349,9 @@ export const userPrefs = pgTable("user_pref", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   wantlistPublic: boolean("wantlist_public").notNull().default(false),
+  /** Per-section profile visibility (drizzle/0022): keys wall, timeline,
+   * stats, performers, contributions → boolean. null = all visible. */
+  profileSections: jsonb("profile_sections").$type<Record<string, boolean>>(),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow(),
 });
 
@@ -592,7 +595,25 @@ export const galleryWalls = pgTable("gallery_wall", {
   layout: jsonb("layout")
     .notNull()
     .$type<Array<{ posterId: string; x: number; y: number; w: number; z: number }>>(),
+  /** Wall style — background/texture/frame/spacing (drizzle/0022). */
+  settings: jsonb("settings").$type<Record<string, string>>(),
   updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
+});
+
+/** Additional named wall arrangements (drizzle/0022) — the default wall
+ * stays in gallery_wall; each arrangement is shareable at /walls/<id>. */
+export const wallArrangements = pgTable("wall_arrangement", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull().default("My wall"),
+  layout: jsonb("layout")
+    .notNull()
+    .$type<Array<{ posterId: string; x: number; y: number; w: number; z: number }>>(),
+  settings: jsonb("settings").$type<Record<string, string>>(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow(),
 });
 
 export const collections = pgTable("collection", {

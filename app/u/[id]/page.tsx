@@ -1,19 +1,24 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, CalendarDays, MapPin } from "lucide-react";
-import { and, desc, eq } from "drizzle-orm";
+import { Award, ExternalLink, Heart, Settings2, Star } from "lucide-react";
+import { and, eq, isNotNull } from "drizzle-orm";
 
-import { getDb } from "@/lib/db";
+import { currentUserId } from "@/auth";
+import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
-import type { GradientKey } from "@/lib/types";
-import { formatShortDate, formatShowDate, parsePosterSizeIn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
-import { PosterArt } from "@/components/gradient-art";
-import { TicketArt } from "@/components/ticket-art";
-import { GalleryWall, type WallSlot } from "@/components/gallery-wall";
+import { getProfileData } from "@/lib/profile";
+import { formatShortDate, parsePosterSizeIn } from "@/lib/utils";
+import { setProfileSectionsAction } from "@/app/manage-actions";
+import { Button } from "@/components/ui/button";
+import {
+  GalleryWall,
+  type WallPosterItem,
+  type WallSettings,
+  type WallSlot,
+} from "@/components/gallery-wall";
 
-/** Dynamic preview so a shared gallery/profile link shows the collector's
- * name in the browser tab and social cards. */
+/** Dynamic preview so a shared profile link shows the collector's name. */
 export async function generateMetadata({
   params,
 }: {
@@ -29,7 +34,7 @@ export async function generateMetadata({
       .where(eq(t.users.id, id));
     const name = user?.name ?? "A collector";
     const title = `${name}'s archive`;
-    const description = `${name}'s concert archive on Concert Collect — their gallery wall, posters, and shows.`;
+    const description = `${name}'s live music archive on Concert Collect — poster wall, concert timeline, and collection statistics.`;
     return {
       title,
       description,
@@ -41,11 +46,20 @@ export async function generateMetadata({
   }
 }
 
+const NAV = [
+  ["#wall", "Poster Wall"],
+  ["#stats", "Statistics"],
+  ["#timeline", "Timeline"],
+  ["#performers", "Performers"],
+  ["#contributions", "Contributions"],
+] as const;
+
 /**
- * Public, read-only collector profile: their attended shows and poster
- * wall, plus any memories the collector has explicitly opted public
- * (0019 — private by default). Ephemera details and photos stay
- * private to the archive owner.
+ * Public collector profile — a personal music archive: overview, poster
+ * wall, statistics, concert timeline, favorite performers, wantlist
+ * (opt-in), contributions. Every section is owner-toggleable (0022);
+ * memories appear only when individually shared; ephemera details,
+ * photos, and private copy fields never render here.
  */
 export default async function ProfilePage({
   params,
@@ -53,7 +67,7 @@ export default async function ProfilePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const db = getDb();
+  const db = getDb() as Db | null;
   if (!db) notFound();
 
   const [user] = await db
@@ -62,45 +76,42 @@ export default async function ProfilePage({
     .where(eq(t.users.id, id));
   if (!user) notFound();
 
-  const showRows = await db
-    .select({
-      id: t.shows.id,
-      date: t.shows.date,
-      showTime: t.shows.showTime,
-      gradient: t.shows.gradient,
-      artistName: t.artists.name,
-      venueName: t.venues.name,
-      venueCity: t.venues.city,
-      venueRegion: t.venues.region,
-      favorite: t.userShows.favorite,
-    })
-    .from(t.userShows)
-    .innerJoin(t.shows, eq(t.userShows.showId, t.shows.id))
-    .innerJoin(t.artists, eq(t.shows.artistId, t.artists.id))
-    .innerJoin(t.venues, eq(t.shows.venueId, t.venues.id))
-    .where(eq(t.userShows.userId, user.id))
-    .orderBy(desc(t.shows.date));
+  const viewerId = await currentUserId();
+  const isOwner = viewerId === user.id;
 
-  const posterRows = await db
-    .select({
-      id: t.posters.id,
-      title: t.posters.title,
-      designer: t.posters.designer,
-      year: t.posters.year,
-      imageUrl: t.posters.imageUrl,
-      gradient: t.posters.gradient,
-      editions: t.posters.editions,
-      state: t.posters.state,
-      owned: t.posters.owned,
-    })
-    .from(t.posters)
-    .where(eq(t.posters.userId, user.id));
+  // Section visibility (0022) + wantlist opt-in — default: all visible.
+  let sections: Record<string, boolean> = {};
+  let wantlistPublic = false;
+  try {
+    const [pref] = await db
+      .select({
+        profileSections: t.userPrefs.profileSections,
+        wantlistPublic: t.userPrefs.wantlistPublic,
+      })
+      .from(t.userPrefs)
+      .where(eq(t.userPrefs.userId, user.id));
+    sections = pref?.profileSections ?? {};
+    wantlistPublic = pref?.wantlistPublic ?? false;
+  } catch {
+    try {
+      const [pref] = await db
+        .select({ wantlistPublic: t.userPrefs.wantlistPublic })
+        .from(t.userPrefs)
+        .where(eq(t.userPrefs.userId, user.id));
+      wantlistPublic = pref?.wantlistPublic ?? false;
+    } catch {
+      /* user_pref not migrated yet (0020) */
+    }
+  }
+  const visible = (key: string) => sections[key] !== false;
 
-  // Founding Collector: persisted badge first (permanent), derived count
-  // as fallback until migration 0014 runs.
+  const profile = await getProfileData(db, user.id);
+  const { stats, timeline, favoritePerformers, contributions } = profile;
+
+  // Founding Collector badge (persisted first, derived fallback).
   let hasBadge = false;
   try {
-    const [b] = await db
+    const [badge] = await db
       .select({ badge: t.userBadges.badge })
       .from(t.userBadges)
       .where(
@@ -109,89 +120,69 @@ export default async function ProfilePage({
           eq(t.userBadges.badge, "founding_collector"),
         ),
       );
-    hasBadge = Boolean(b);
+    hasBadge = Boolean(badge);
   } catch {
-    // user_badge not migrated yet
+    /* user_badge not migrated yet */
   }
-  const ownedCount = posterRows.filter(
-    (p) => (p.state ?? (p.owned ? "own" : "want")) !== "want",
-  ).length;
-  const isFoundingCollector = hasBadge || ownedCount >= 10;
+  const isFoundingCollector = hasBadge || stats.posters >= 10;
 
-  const wall = posterRows.filter((p) => p.imageUrl);
-  const name = user.name ?? "A collector";
-
-  // Hand-arranged gallery wall, when the collector has saved one.
-  let galleryLayout: WallSlot[] | undefined;
+  // Wall: saved layout + style, or auto-arranged from artwork.
+  let wallLayout: WallSlot[] | undefined;
+  let wallSettings: WallSettings | undefined;
   try {
-    const [galleryRow] = await db
-      .select({ layout: t.galleryWalls.layout })
+    const [row] = await db
+      .select({ layout: t.galleryWalls.layout, settings: t.galleryWalls.settings })
       .from(t.galleryWalls)
       .where(eq(t.galleryWalls.userId, user.id));
-    galleryLayout = galleryRow?.layout;
+    wallLayout = row?.layout;
+    wallSettings = row?.settings ?? undefined;
   } catch {
-    // gallery table not migrated yet — fall back to the grid
+    try {
+      const [row] = await db
+        .select({ layout: t.galleryWalls.layout })
+        .from(t.galleryWalls)
+        .where(eq(t.galleryWalls.userId, user.id));
+      wallLayout = row?.layout;
+    } catch {
+      /* no saved wall */
+    }
   }
-  const galleryItems = wall.map((p) => ({
-    posterId: p.id,
-    imageUrl: p.imageUrl as string,
-    title: p.title,
+  const wallPosters = await db
+    .select({
+      id: t.posters.id,
+      title: t.posters.title,
+      imageUrl: t.posters.imageUrl,
+      editions: t.posters.editions,
+    })
+    .from(t.posters)
+    .where(and(eq(t.posters.userId, user.id), isNotNull(t.posters.imageUrl)));
+  const wallItems: WallPosterItem[] = wallPosters.map((poster) => ({
+    posterId: poster.id,
+    imageUrl: poster.imageUrl as string,
+    title: poster.title,
     widthIn:
-      p.editions?.[0]?.widthIn ??
-      parsePosterSizeIn(p.editions?.[0]?.dimensions)?.widthIn,
+      poster.editions?.[0]?.widthIn ??
+      parsePosterSizeIn(poster.editions?.[0]?.dimensions)?.widthIn,
   }));
-  const hasGallery =
-    galleryLayout &&
-    galleryLayout.some((slot) =>
-      galleryItems.some((item) => item.posterId === slot.posterId),
-    );
 
-  // Memories the collector chose to share (0019; private by default —
-  // this query only ever sees opted-in rows). Guarded: pre-migration,
-  // the section simply doesn't render.
-  let sharedMemories: Array<{
-    id: string;
-    text: string;
-    showId: string;
-    showLabel: string;
-    venueName: string;
-    date: string;
-  }> = [];
-  try {
-    const rows = await db
-      .select({
-        id: t.memories.id,
-        text: t.memories.text,
-        showId: t.memories.showId,
-        showName: t.shows.name,
-        artistName: t.artists.name,
-        venueName: t.venues.name,
-        date: t.shows.date,
-      })
-      .from(t.memories)
-      .innerJoin(t.shows, eq(t.memories.showId, t.shows.id))
-      .innerJoin(t.artists, eq(t.shows.artistId, t.artists.id))
-      .innerJoin(t.venues, eq(t.shows.venueId, t.venues.id))
-      .where(and(eq(t.memories.userId, user.id), eq(t.memories.public, true)))
-      .orderBy(desc(t.shows.date))
-      .limit(6);
-    sharedMemories = rows.map((row) => ({
-      id: row.id,
-      text: row.text,
-      showId: row.showId,
-      showLabel: row.showName ?? row.artistName,
-      venueName: row.venueName,
-      date: row.date,
-    }));
-  } catch {
-    // memory.public not migrated yet (0019)
-  }
+  const name = user.name ?? "A collector";
+  const maxYearly = Math.max(1, ...stats.yearly.map((y) => y.count));
+
+  const statTiles: Array<[string, string]> = [
+    [String(stats.concerts), "concerts attended"],
+    [String(stats.uniquePerformers), "performers seen"],
+    [String(stats.uniqueVenues), "venues visited"],
+    [String(stats.uniqueCities), "cities"],
+    [String(stats.posters), "posters collected"],
+    [String(stats.posterArtists), "poster artists collected"],
+  ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
+      {/* ---- Overview ---- */}
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="font-serif text-3xl tracking-tight">
             {name}&apos;s archive
           </h1>
           {isFoundingCollector ? (
@@ -201,121 +192,296 @@ export default async function ProfilePage({
             </span>
           ) : null}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {showRows.length} {showRows.length === 1 ? "show" : "shows"} ·{" "}
-          {posterRows.length} {posterRows.length === 1 ? "print" : "prints"} —
-          on Concert Collect
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          {stats.concerts} show{stats.concerts === 1 ? "" : "s"} ·{" "}
+          {stats.posters} print{stats.posters === 1 ? "" : "s"}
+          {stats.span && stats.span.last > stats.span.first
+            ? ` · ${stats.span.first}–${stats.span.last} (${stats.span.last - stats.span.first + 1} years of live music)`
+            : ""}
         </p>
+        <nav
+          aria-label="Profile sections"
+          className="mt-4 flex flex-wrap gap-1.5 text-xs"
+        >
+          {NAV.filter(([href]) => visible(href.slice(1))).map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className="rounded-full border border-border px-3 py-1.5 text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground"
+            >
+              {label}
+            </a>
+          ))}
+          {wantlistPublic ? (
+            <Link
+              href={`/u/${user.id}/wantlist`}
+              className="rounded-full border border-border px-3 py-1.5 text-muted-foreground transition-colors hover:border-white/25 hover:text-foreground"
+            >
+              Wantlist
+            </Link>
+          ) : null}
+        </nav>
+
+        {/* Owner-only visibility controls */}
+        {isOwner ? (
+          <details className="mt-4 max-w-md rounded-lg border border-dashed border-border px-3 py-2 text-xs">
+            <summary className="flex cursor-pointer items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
+              <Settings2 className="h-3.5 w-3.5" />
+              Profile visibility — choose what the world sees
+            </summary>
+            <form action={setProfileSectionsAction} className="mt-2 space-y-1.5">
+              {NAV.map(([href, label]) => (
+                <label key={href} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name={`section-${href.slice(1)}`}
+                    defaultChecked={visible(href.slice(1))}
+                    className="h-3.5 w-3.5 accent-[#f5a524]"
+                  />
+                  {label}
+                </label>
+              ))}
+              <p className="text-muted-foreground">
+                Wantlist sharing is on the Wantlist page; each memory has
+                its own share toggle. Prices and private notes never show
+                here regardless.
+              </p>
+              <Button type="submit" variant="outline" size="sm">
+                Save visibility
+              </Button>
+            </form>
+          </details>
+        ) : null}
       </div>
 
-      {hasGallery ? (
-        <section>
-          <h2 className="mb-4 text-lg font-semibold">Gallery wall</h2>
-          <GalleryWall items={galleryItems} initialLayout={galleryLayout} />
+      {/* ---- Poster wall ---- */}
+      {visible("wall") && wallItems.length > 0 ? (
+        <section id="wall" className="scroll-mt-20">
+          <h2 className="mb-4 font-serif text-2xl">Poster wall</h2>
+          <GalleryWall
+            items={wallItems}
+            initialLayout={wallLayout}
+            initialSettings={wallSettings}
+          />
         </section>
       ) : null}
 
-      {wall.length > 0 && !hasGallery ? (
-        <section>
-          <h2 className="mb-4 text-lg font-semibold">Poster wall</h2>
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-4">
-            {wall.map((poster) => (
-              <div key={poster.id}>
-                <PosterArt
-                  gradient={(poster.gradient ?? "midnight") as GradientKey}
-                  imageUrl={poster.imageUrl ?? undefined}
-                  title={poster.title}
-                  className="shadow-[0_20px_45px_-20px_rgba(0,0,0,0.9)]"
-                />
-                <div className="mt-2 px-0.5">
-                  <p className="truncate text-sm font-medium">{poster.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {poster.designer} · {poster.year}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {sharedMemories.length > 0 ? (
-        <section aria-label="Shared memories">
-          <h2 className="mb-4 text-lg font-semibold">Nights remembered</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {sharedMemories.map((memory) => (
-              <blockquote
-                key={memory.id}
-                className="rounded-lg border border-border bg-card p-4"
+      {/* ---- Statistics ---- */}
+      {visible("stats") && stats.concerts + stats.posters > 0 ? (
+        <section id="stats" className="scroll-mt-20">
+          <h2 className="mb-4 font-serif text-2xl">Statistics</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {statTiles.map(([value, label]) => (
+              <div
+                key={label}
+                className="rounded-lg border border-border bg-card px-3 py-2.5"
               >
-                <p className="text-sm italic text-muted-foreground">
-                  &ldquo;
-                  {memory.text.length > 260
-                    ? `${memory.text.slice(0, 260)}…`
-                    : memory.text}
-                  &rdquo;
-                </p>
-                <footer className="mt-2 text-xs">
-                  <a
-                    href={`/shows/${memory.showId}`}
-                    className="font-medium text-primary hover:underline"
+                <p className="text-lg font-semibold tabular-nums">{value}</p>
+                <p className="text-xs text-muted-foreground">{label}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+            {stats.firstShow ? (
+              <p>
+                First recorded concert:{" "}
+                <Link
+                  href={`/shows/${stats.firstShow.id}`}
+                  className="text-foreground hover:text-primary"
+                >
+                  {stats.firstShow.label}
+                </Link>{" "}
+                · {formatShortDate(stats.firstShow.date)}
+              </p>
+            ) : null}
+            {stats.mostSeenPerformer && stats.mostSeenPerformer.count > 1 ? (
+              <p>
+                Most seen:{" "}
+                <Link
+                  href={`/artists/${stats.mostSeenPerformer.id}`}
+                  className="text-foreground hover:text-primary"
+                >
+                  {stats.mostSeenPerformer.name}
+                </Link>{" "}
+                ({stats.mostSeenPerformer.count} shows)
+              </p>
+            ) : null}
+            {stats.mostVisitedVenue && stats.mostVisitedVenue.count > 1 ? (
+              <p>
+                Most visited venue:{" "}
+                <Link
+                  href={`/venues/${stats.mostVisitedVenue.id}`}
+                  className="text-foreground hover:text-primary"
+                >
+                  {stats.mostVisitedVenue.name}
+                </Link>{" "}
+                ({stats.mostVisitedVenue.count} shows)
+              </p>
+            ) : null}
+          </div>
+          {stats.yearly.length > 1 ? (
+            <div className="mt-4">
+              <p className="mb-2 text-xs text-muted-foreground">
+                Shows per year
+              </p>
+              <div
+                className="flex h-24 items-end gap-1"
+                role="img"
+                aria-label={`Concert attendance by year, ${stats.span?.first} to ${stats.span?.last}`}
+              >
+                {stats.yearly.map((year) => (
+                  <div
+                    key={year.year}
+                    className="group relative flex-1"
+                    title={`${year.year}: ${year.count} show${year.count === 1 ? "" : "s"}`}
                   >
-                    {memory.showLabel}
-                  </a>{" "}
-                  <span className="text-muted-foreground">
-                    · {memory.venueName} · {formatShortDate(memory.date)}
-                  </span>
-                </footer>
-              </blockquote>
+                    <div
+                      className="w-full rounded-t bg-primary/70 transition-colors group-hover:bg-primary"
+                      style={{
+                        height: `${Math.max(year.count > 0 ? 8 : 2, (year.count / maxYearly) * 96)}px`,
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+                <span>{stats.span?.first}</span>
+                <span>{stats.span?.last}</span>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* ---- Concert timeline ---- */}
+      {visible("timeline") && timeline.length > 0 ? (
+        <section id="timeline" className="scroll-mt-20">
+          <h2 className="mb-4 font-serif text-2xl">Concert timeline</h2>
+          <ol className="space-y-3 border-l border-border pl-4">
+            {timeline.map((entry) => (
+              <li key={entry.showId} className="relative">
+                <span className="absolute -left-[21px] top-2 h-2 w-2 rounded-full bg-primary/70" />
+                <div className="flex flex-wrap items-start gap-3 rounded-lg border border-border bg-card p-3">
+                  {entry.posterImage ? (
+                    <Link href={`/posters/${entry.posterId}`} className="shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={entry.posterImage}
+                        alt=""
+                        loading="lazy"
+                        className="h-20 w-16 rounded-md border border-white/10 bg-black/40 object-contain"
+                      />
+                    </Link>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/shows/${entry.showId}`}
+                        className="font-medium hover:text-primary"
+                      >
+                        {entry.label}
+                      </Link>
+                      {entry.favorite ? (
+                        <Star
+                          aria-label="Favorite show"
+                          className="h-3.5 w-3.5 fill-primary text-primary"
+                        />
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatShortDate(entry.date)} · {entry.venueName}
+                      {entry.venueCity ? ` · ${entry.venueCity}` : ""}
+                      {entry.setlistUrl ? (
+                        <>
+                          {" · "}
+                          <a
+                            href={entry.setlistUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                          >
+                            setlist
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                    {entry.memory ? (
+                      <blockquote className="mt-1.5 border-l-2 border-primary/50 pl-2 text-sm italic text-muted-foreground">
+                        &ldquo;
+                        {entry.memory.length > 200
+                          ? `${entry.memory.slice(0, 200)}…`
+                          : entry.memory}
+                        &rdquo;
+                      </blockquote>
+                    ) : null}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {/* ---- Favorite performers ---- */}
+      {visible("performers") && favoritePerformers.length > 0 ? (
+        <section id="performers" className="scroll-mt-20">
+          <h2 className="mb-4 font-serif text-2xl">Favorite performers</h2>
+          <div className="flex flex-wrap gap-2">
+            {favoritePerformers.map((performer) => (
+              <Link
+                key={performer.id}
+                href={`/artists/${performer.id}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-sm transition-colors hover:border-white/25"
+              >
+                {performer.starred ? (
+                  <Heart className="h-3.5 w-3.5 fill-primary text-primary" />
+                ) : null}
+                {performer.name}
+                <span className="text-xs text-muted-foreground">
+                  ×{performer.count}
+                </span>
+              </Link>
             ))}
           </div>
         </section>
       ) : null}
 
-      <section>
-        <h2 className="mb-4 text-lg font-semibold">Shows</h2>
-        {showRows.length === 0 ? (
+      {/* ---- Contributions ---- */}
+      {visible("contributions") &&
+      contributions &&
+      contributions.showsDocumented +
+        contributions.editsLogged +
+        contributions.memoriesShared >
+        0 ? (
+        <section id="contributions" className="scroll-mt-20">
+          <h2 className="mb-4 font-serif text-2xl">Contributions</h2>
           <p className="text-sm text-muted-foreground">
-            Nothing archived yet.
+            {name} has documented{" "}
+            <span className="text-foreground">
+              {contributions.showsDocumented} show
+              {contributions.showsDocumented === 1 ? "" : "s"}
+            </span>{" "}
+            for the communal archive, logged{" "}
+            <span className="text-foreground">
+              {contributions.editsLogged} record edit
+              {contributions.editsLogged === 1 ? "" : "s"}
+            </span>
+            , and shared{" "}
+            <span className="text-foreground">
+              {contributions.memoriesShared} memor
+              {contributions.memoriesShared === 1 ? "y" : "ies"}
+            </span>
+            .
           </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-            {showRows.map((show) => (
-              <div key={show.id}>
-                <TicketArt
-                  seedId={show.id}
-                  gradient={(show.gradient ?? "midnight") as GradientKey}
-                  artist={show.artistName}
-                  venue={show.venueName}
-                  cityLine={`${show.venueCity}${show.venueRegion ? `, ${show.venueRegion}` : ""}`}
-                  dateLine={formatShowDate(show.date)}
-                  timeLine={show.showTime ?? undefined}
-                />
-                <div className="mt-2 space-y-1 px-0.5">
-                  <p className="truncate text-sm font-medium">
-                    {show.artistName}
-                  </p>
-                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    {show.venueName}
-                  </p>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarDays className="h-3 w-3 shrink-0" />
-                    {formatShortDate(show.date)}
-                  </p>
-                  {show.favorite ? <Badge variant="success">Favorite</Badge> : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       <p className="text-xs text-muted-foreground">
         Concert Collect — your shows, your story.{" "}
-        <a href="/" className="text-primary hover:underline">
+        <Link href="/" className="text-primary hover:underline">
           Start your own archive
-        </a>
+        </Link>
       </p>
     </div>
   );

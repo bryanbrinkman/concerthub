@@ -175,6 +175,31 @@ export async function setWantlistPublicAction(formData: FormData) {
   revalidatePath("/wantlist");
 }
 
+const PROFILE_SECTIONS = ["wall", "stats", "timeline", "performers", "contributions"] as const;
+
+/** Per-section profile visibility (0022). Checkbox form from the
+ * owner's own profile; unchecked sections hide from public view. */
+export async function setProfileSectionsAction(formData: FormData) {
+  const ctx = await requireUserDb();
+  if (!ctx) return;
+  const sections: Record<string, boolean> = {};
+  for (const key of PROFILE_SECTIONS) {
+    sections[key] = formData.get(`section-${key}`) !== null;
+  }
+  try {
+    await ctx.db
+      .insert(t.userPrefs)
+      .values({ userId: ctx.userId, profileSections: sections })
+      .onConflictDoUpdate({
+        target: t.userPrefs.userId,
+        set: { profileSections: sections, updatedAt: new Date() },
+      });
+  } catch {
+    // profile_sections not migrated yet (0022)
+  }
+  revalidatePath(`/u/${ctx.userId}`);
+}
+
 const FLAG_ENTITIES = new Set([
   "show",
   "poster",

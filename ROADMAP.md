@@ -199,6 +199,28 @@ Photograph a poster → high-quality entry with minimal typing.
 Follow-ups: hash backfill for pre-0021 images; show-linking from
 analysis matches; per-field accept-all.
 
+### Phase 2.9 — Collector profiles & virtual walls  ✅ (shipped; migration 0022)
+- /u/[id] rebuilt as a personal music archive: Overview (name, badge,
+  span), Poster Wall, Statistics, Concert Timeline, Favorite
+  Performers, Wantlist link (existing opt-in), Contributions — with
+  anchor navigation and per-section owner visibility controls
+  (user_pref.profile_sections; default all visible; prices/private
+  notes/photos/ephemera details still never render).
+- Statistics all computed from real rows: concerts, unique performers
+  (bill-aware), venues, cities, posters, poster artists, first concert,
+  most-seen performer, most-visited venue, attendance span, year-by-
+  year bars. No invented "coverage" ratios.
+- Virtual poster wall: wall style settings (6 backgrounds, 3 textures,
+  4 frame styles, 3 spacing presets) applied live + saved; multiple
+  named arrangements (wall_arrangement) each shareable at /walls/<id>;
+  aspect ratios + relative physical sizing preserved (existing);
+  JPG social export now uses the chosen wall color.
+- Concert timeline: date, performer, venue, the collector's poster
+  artwork, opted-in memory excerpts, setlist.fm links, favorites.
+- TicketArt fix: generated stubs NO LONGER fabricate seat/row/section
+  numbers — real ticket-ephemera data renders them; otherwise the stub
+  reads "COMMEMORATIVE STUB · NOT AN ORIGINAL TICKET".
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,
