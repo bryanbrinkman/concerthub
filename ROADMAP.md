@@ -133,15 +133,20 @@ Follow-ups: artist alias table (a-ka names), design-level dedup/merge
 Follow-ups: live-breakpoint audit in a running browser (not possible in
 this sandbox), bottom mobile tab bar, next/image migration.
 
-### Phase 2 — The memory loop (the differentiator)
+### Phase 2 — The memory loop (the differentiator)  ✅ (shipped; migration 0019)
 Letterboxd's trick: the log entry is personal, the catalog communal.
-- "The night this is from": poster pages surface the owner's memory +
-  photos from the linked show; prompt to write one when absent.
-- After-add prompt: adding a poster from a show you attended offers a
-  one-line memory ("What do you remember about this night?").
-- Public collector pages interleave posters with memory excerpts
-  (owner-controlled; memories get a per-item public/private flag —
-  migration 0018, additive boolean default private).
+- Memories get opt-in sharing (0019: `public` boolean, default false —
+  private by structure; public surfaces only ever query public=true).
+- "The night this is from": the poster page's show card now carries the
+  owner's memory — always visible to the owner (with a private marker
+  and edit link), visible to others only when opted public; owners with
+  no memory get the "What do you remember about this night?" prompt.
+- After-add nudge: saving a poster from a show lands at the show's
+  memory panel with a fresh-poster prompt (?saved=poster#memory).
+- Collector profiles (/u/[id]): "Nights remembered" — up to six shared
+  memory excerpts linking back to their shows.
+Follow-ups: shared memories on /c/ collection pages; show photos on
+poster pages; memory excerpts in the Explore feed.
 
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).

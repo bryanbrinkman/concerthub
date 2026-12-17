@@ -100,10 +100,13 @@ export async function generateMetadata({
 
 export default async function ShowDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
 }) {
   const { id } = await params;
+  const { saved } = await searchParams;
   const archive = await getArchive();
   const show = findShow(archive, id);
   if (!show) {
@@ -194,6 +197,15 @@ export default async function ShowDetailPage({
   });
 
   // Signed-in users get a real write path for their memory (add + edit).
+  // After saving a poster from this night, nudge for the memory while
+  // it's fresh — the poster ↔ show ↔ memory loop.
+  const memoryNudge =
+    saved === "poster" && canEdit && !memory ? (
+      <p className="rounded-lg border border-primary/30 bg-primary/[0.06] px-3 py-2.5 text-sm">
+        Poster saved. While it&apos;s fresh — what do you remember about
+        this night?
+      </p>
+    ) : null;
   const memoryPanel = memory ? (
     canEdit ? (
       <div className="space-y-2">
@@ -207,6 +219,7 @@ export default async function ShowDetailPage({
               showId={show.id}
               defaultText={memory.text}
               memoryId={memory.id}
+              isPublic={memory.public}
               title="Edit memory"
             />
           </div>
@@ -218,7 +231,10 @@ export default async function ShowDetailPage({
   ) : archive.demo ? (
     <MemoryCard memory={undefined} />
   ) : (
-    <MemoryForm showId={show.id} />
+    <div className="space-y-2">
+      {memoryNudge}
+      <MemoryForm showId={show.id} />
+    </div>
   );
 
   return (

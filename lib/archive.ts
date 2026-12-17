@@ -301,7 +301,28 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
       "ephemera",
     ),
     safeRows(
-      db.select().from(t.memories).where(eq(t.memories.userId, userId)),
+      // Fallback keeps memories visible while 0019 (public flag) lags.
+      (async () => {
+        try {
+          return await db
+            .select()
+            .from(t.memories)
+            .where(eq(t.memories.userId, userId));
+        } catch {
+          const legacy = await db
+            .select({
+              id: t.memories.id,
+              userId: t.memories.userId,
+              showId: t.memories.showId,
+              text: t.memories.text,
+              attendedWith: t.memories.attendedWith,
+              createdAt: t.memories.createdAt,
+            })
+            .from(t.memories)
+            .where(eq(t.memories.userId, userId));
+          return legacy.map((row) => ({ ...row, public: null }));
+        }
+      })(),
       "memories",
     ),
     safeRows(
@@ -405,6 +426,7 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
       text: row.text,
       createdAt: row.createdAt.toISOString().slice(0, 10),
       attendedWith: row.attendedWith ?? undefined,
+      public: row.public ?? undefined,
     })),
     mediaLinks: mediaRows.map((row) => ({
       id: row.id,

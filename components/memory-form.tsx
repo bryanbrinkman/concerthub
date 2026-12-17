@@ -10,6 +10,7 @@ export function MemoryForm({
   showId,
   defaultText,
   memoryId,
+  isPublic,
   title = "Your memory",
 }: {
   showId: string;
@@ -17,6 +18,8 @@ export function MemoryForm({
   defaultText?: string;
   /** When set, a delete control is offered alongside save. */
   memoryId?: string;
+  /** Current sharing state — memories are private unless opted in. */
+  isPublic?: boolean;
   title?: string;
 }) {
   return (
@@ -35,6 +38,19 @@ export function MemoryForm({
             placeholder="What do you remember? The opener, who you went with, the moment it peaked."
             className="w-full resize-y rounded-lg border border-border bg-secondary p-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <label className="flex items-start gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              name="public"
+              defaultChecked={isPublic ?? false}
+              className="mt-0.5 h-4 w-4 accent-[#f5a524]"
+            />
+            <span>
+              Share this memory publicly — it appears on your collector
+              profile and on poster pages from this night. Unchecked, only
+              you can read it.
+            </span>
+          </label>
           <Button type="submit" size="sm">
             <NotebookPen />
             Save memory

@@ -33,15 +33,30 @@ export async function addMemoryAction(formData: FormData) {
       and(eq(t.memories.userId, userId), eq(t.memories.showId, showId)),
     );
 
-  if (existing[0]) {
-    await db
-      .update(t.memories)
-      .set({ text })
-      .where(eq(t.memories.id, existing[0].id));
-  } else {
-    await db.insert(t.memories).values({ userId, showId, text });
+  // Opt-in sharing (0019). Guarded: a lagging migration saves the text
+  // and silently stays private rather than failing the write.
+  const isPublic = formData.get("public") !== null;
+  try {
+    if (existing[0]) {
+      await db
+        .update(t.memories)
+        .set({ text, public: isPublic })
+        .where(eq(t.memories.id, existing[0].id));
+    } else {
+      await db
+        .insert(t.memories)
+        .values({ userId, showId, text, public: isPublic });
+    }
+  } catch {
+    if (existing[0]) {
+      await db
+        .update(t.memories)
+        .set({ text })
+        .where(eq(t.memories.id, existing[0].id));
+    } else {
+      await db.insert(t.memories).values({ userId, showId, text });
+    }
   }
 
-  revalidatePath(`/shows/${showId}`);
-  revalidatePath("/memories");
+  revalidatePath("/", "layout");
 }

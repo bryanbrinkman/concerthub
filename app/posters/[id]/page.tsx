@@ -365,6 +365,55 @@ export default async function PosterRecordPage({
     }
   }
 
+  // "The night this is from" — the poster owner's memory of the linked
+  // show. Shown to others ONLY when that memory is opted public (0019);
+  // the owner always sees their own, with a prompt when it's missing.
+  let nightMemory: { text: string; isPublic: boolean; byViewer: boolean } | null =
+    null;
+  if (db && record.showId) {
+    const ownerId = record.ownerId ?? (mine ? archive.userId : undefined);
+    if (ownerId) {
+      try {
+        const [m] = await db
+          .select({ text: t.memories.text, pub: t.memories.public })
+          .from(t.memories)
+          .where(
+            and(
+              eq(t.memories.userId, ownerId),
+              eq(t.memories.showId, record.showId),
+            ),
+          );
+        if (m && (record.isOwner || m.pub === true)) {
+          nightMemory = {
+            text: m.text,
+            isPublic: m.pub ?? false,
+            byViewer: record.isOwner,
+          };
+        }
+      } catch {
+        // public flag not migrated yet (0019) — owner still sees their own.
+        if (record.isOwner) {
+          try {
+            const [m] = await db
+              .select({ text: t.memories.text })
+              .from(t.memories)
+              .where(
+                and(
+                  eq(t.memories.userId, ownerId),
+                  eq(t.memories.showId, record.showId),
+                ),
+              );
+            if (m) {
+              nightMemory = { text: m.text, isPublic: false, byViewer: true };
+            }
+          } catch {
+            // memories unreadable — card simply omits the memory
+          }
+        }
+      }
+    }
+  }
+
   // Live eBay asking-price comps (official Browse API). Renders nothing
   // when EBAY_* keys aren't configured; cached ~6h per query.
   const comps = await searchEbayComps(
@@ -662,13 +711,6 @@ export default async function PosterRecordPage({
                   ))}
                 </div>
               ) : null}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <a href="mailto:hello@concertcollect.com?subject=Report%20a%20poster%20record">
-                    Report an issue
-                  </a>
-                </Button>
-              </div>
             </CardContent>
           </Card>
 
@@ -676,7 +718,7 @@ export default async function PosterRecordPage({
           {record.showId && record.artistName ? (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle>From the show</CardTitle>
+                <CardTitle>The night this is from</CardTitle>
               </CardHeader>
               <CardContent>
                 <Link
@@ -697,6 +739,42 @@ export default async function PosterRecordPage({
                   </div>
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
                 </Link>
+                {nightMemory ? (
+                  <blockquote className="mt-3 border-l-2 border-primary/50 pl-3 text-sm italic text-muted-foreground">
+                    &ldquo;
+                    {nightMemory.text.length > 220
+                      ? `${nightMemory.text.slice(0, 220)}…`
+                      : nightMemory.text}
+                    &rdquo;
+                    <footer className="mt-1 text-xs not-italic">
+                      {nightMemory.byViewer ? (
+                        <>
+                          Your memory of this night
+                          {nightMemory.isPublic ? "" : " (private — only you see it)"}
+                          {" · "}
+                          <Link
+                            href={`/shows/${record.showId}#memory`}
+                            className="text-primary hover:underline"
+                          >
+                            Edit
+                          </Link>
+                        </>
+                      ) : (
+                        `${record.ownerName ?? "The collector"} remembers this night`
+                      )}
+                    </footer>
+                  </blockquote>
+                ) : record.isOwner ? (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    What do you remember about this night?{" "}
+                    <Link
+                      href={`/shows/${record.showId}#memory`}
+                      className="text-primary hover:underline"
+                    >
+                      Write it down →
+                    </Link>
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

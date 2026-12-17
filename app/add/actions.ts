@@ -498,7 +498,9 @@ export async function addPosterAction(formData: FormData) {
   await recordPosterArtist(db, formData, designer);
 
   revalidatePath("/", "layout");
-  redirect(showId ? `/shows/${showId}` : "/my-posters");
+  // Land by the memory panel with a fresh-poster nudge — the moment to
+  // capture "the night this is from" is right after cataloging it.
+  redirect(showId ? `/shows/${showId}?saved=poster#memory` : "/my-posters");
 }
 
 export async function updatePosterAction(formData: FormData) {

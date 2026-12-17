@@ -176,6 +176,8 @@ export interface UserMemory {
   /** ISO date the memory was written. */
   createdAt: string;
   attendedWith?: string[];
+  /** Opt-in sharing — false/undefined means private to the owner. */
+  public?: boolean;
 }
 
 export type MediaLinkKind =

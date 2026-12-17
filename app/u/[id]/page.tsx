@@ -43,8 +43,9 @@ export async function generateMetadata({
 
 /**
  * Public, read-only collector profile: their attended shows and poster
- * wall. Deliberately excludes memories, ephemera details, and photos —
- * those stay private to the archive owner for now.
+ * wall, plus any memories the collector has explicitly opted public
+ * (0019 — private by default). Ephemera details and photos stay
+ * private to the archive owner.
  */
 export default async function ProfilePage({
   params,
@@ -145,6 +146,47 @@ export default async function ProfilePage({
       galleryItems.some((item) => item.posterId === slot.posterId),
     );
 
+  // Memories the collector chose to share (0019; private by default —
+  // this query only ever sees opted-in rows). Guarded: pre-migration,
+  // the section simply doesn't render.
+  let sharedMemories: Array<{
+    id: string;
+    text: string;
+    showId: string;
+    showLabel: string;
+    venueName: string;
+    date: string;
+  }> = [];
+  try {
+    const rows = await db
+      .select({
+        id: t.memories.id,
+        text: t.memories.text,
+        showId: t.memories.showId,
+        showName: t.shows.name,
+        artistName: t.artists.name,
+        venueName: t.venues.name,
+        date: t.shows.date,
+      })
+      .from(t.memories)
+      .innerJoin(t.shows, eq(t.memories.showId, t.shows.id))
+      .innerJoin(t.artists, eq(t.shows.artistId, t.artists.id))
+      .innerJoin(t.venues, eq(t.shows.venueId, t.venues.id))
+      .where(and(eq(t.memories.userId, user.id), eq(t.memories.public, true)))
+      .orderBy(desc(t.shows.date))
+      .limit(6);
+    sharedMemories = rows.map((row) => ({
+      id: row.id,
+      text: row.text,
+      showId: row.showId,
+      showLabel: row.showName ?? row.artistName,
+      venueName: row.venueName,
+      date: row.date,
+    }));
+  } catch {
+    // memory.public not migrated yet (0019)
+  }
+
   return (
     <div className="space-y-8">
       <div>
@@ -192,6 +234,39 @@ export default async function ProfilePage({
                   </p>
                 </div>
               </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {sharedMemories.length > 0 ? (
+        <section aria-label="Shared memories">
+          <h2 className="mb-4 text-lg font-semibold">Nights remembered</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sharedMemories.map((memory) => (
+              <blockquote
+                key={memory.id}
+                className="rounded-lg border border-border bg-card p-4"
+              >
+                <p className="text-sm italic text-muted-foreground">
+                  &ldquo;
+                  {memory.text.length > 260
+                    ? `${memory.text.slice(0, 260)}…`
+                    : memory.text}
+                  &rdquo;
+                </p>
+                <footer className="mt-2 text-xs">
+                  <a
+                    href={`/shows/${memory.showId}`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {memory.showLabel}
+                  </a>{" "}
+                  <span className="text-muted-foreground">
+                    · {memory.venueName} · {formatShortDate(memory.date)}
+                  </span>
+                </footer>
+              </blockquote>
             ))}
           </div>
         </section>

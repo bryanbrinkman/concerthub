@@ -236,6 +236,9 @@ export const memories = pgTable("memory", {
     .references(() => shows.id, { onDelete: "cascade" }),
   text: text("text").notNull(),
   attendedWith: text("attended_with").array(),
+  /** Opt-in sharing (drizzle/0019): false/null = private to the owner.
+   * Nullable in TS so legacy-fallback reads stay simple. */
+  public: boolean("public"),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 });
 
