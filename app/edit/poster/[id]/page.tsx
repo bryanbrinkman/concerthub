@@ -378,6 +378,14 @@ export default async function EditPosterPage({
                       className={inputClass}
                     />
                   </Field>
+                  <Field label="Acquired from (private)">
+                    <input
+                      name="acquiredFrom"
+                      defaultValue={poster.acquiredFrom ?? ""}
+                      placeholder="Merch table / EB trade / eBay…"
+                      className={inputClass}
+                    />
+                  </Field>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm">
                     <input
                       type="checkbox"

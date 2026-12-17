@@ -148,6 +148,32 @@ Letterboxd's trick: the log entry is personal, the catalog communal.
 Follow-ups: shared memories on /c/ collection pages; show photos on
 poster pages; memory excerpts in the Explore feed.
 
+### Phase 2.5 — Collecting as the core loop  ✅ (shipped; migration 0020)
+- Three independent relationships: Own (copies with full private copy
+  details — now including acquired-from source), Want (its own record),
+  I Was There (attendance; public show pages show the aggregate count +
+  one-tap "I was there"). Aggregates: design pages count have/want,
+  show pages count attendance — counts only, never who, never details.
+- Wantlist: dedicated /wantlist — filters (performer, poster artist,
+  venue, year), grail priority, desired-variant notes, "Got it!"
+  promotion, opt-in public sharing at /u/[id]/wantlist (default
+  private via user_pref; prefs live OFF the user table so auth never
+  sees migration lag), and in-app match alerts.
+- Trading Post v1 replaces "coming soon": existing one-click states map
+  to Available for trade / Open to offers / Not available; design-level
+  matching both directions (your wants ↔ their availables); raise-a-
+  hand interest (unique per print, 20/day cap, note ≤300 chars);
+  blocking (both ways, clears standing interest), per-collector
+  reporting into the admin queue; names + profile links only — contact
+  details never shared; no payments/escrow/shipping (deliberate).
+- Collection management: My Posters sorting (date acquired, concert
+  date, performer, poster artist, venue, year, printing method, edition
+  size, framing) + framed/technique filters + CSV export of the whole
+  collection (own data, private fields included) at
+  /api/export/collection.
+Notifications stay in-app (match banners) by owner preference — no
+emails.
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,

@@ -255,6 +255,9 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
           createdAt: null,
           updatedAt: null,
           verification: null,
+          acquiredFrom: null,
+          wantPriority: null,
+          wantedVariant: null,
         })) as PosterRow[];
       } catch (err2) {
         console.warn("[archive] legacy poster query also failed:", err2);
@@ -410,6 +413,9 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
       valueCents: row.valueCents ?? undefined,
       valueSource: row.valueSource ?? undefined,
       valuedAt: row.valuedAt ?? undefined,
+      acquiredFrom: row.acquiredFrom ?? undefined,
+      wantPriority: row.wantPriority ?? undefined,
+      wantedVariant: row.wantedVariant ?? undefined,
     })),
     ephemera: ephemeraRows.map((row) => ({
       id: row.id,

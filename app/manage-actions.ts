@@ -102,7 +102,87 @@ export async function refreshPosterValueAction(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-const FLAG_ENTITIES = new Set(["show", "poster", "design", "artist", "venue"]);
+/** "I was there": attach a canonical show to the viewer's archive —
+ * attendance is independent of owning or wanting any poster from it. */
+export async function attendShowAction(formData: FormData) {
+  const showId = String(formData.get("showId") ?? "");
+  const ctx = await requireUserDb();
+  if (!ctx || !showId) return;
+  const [show] = await ctx.db
+    .select({ id: t.shows.id })
+    .from(t.shows)
+    .where(eq(t.shows.id, showId));
+  if (!show) return;
+  await ctx.db
+    .insert(t.userShows)
+    .values({ userId: ctx.userId, showId, attended: true })
+    .onConflictDoNothing();
+  revalidatePath("/", "layout");
+}
+
+/** Toggle grail priority on one of the viewer's WANT-state posters. */
+export async function setWantPriorityAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const priority = formData.get("priority") === "1";
+  const ctx = await requireUserDb();
+  if (!ctx || !id) return;
+  try {
+    await ctx.db
+      .update(t.posters)
+      .set({ wantPriority: priority })
+      .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  } catch {
+    // want_priority not migrated yet (0020)
+  }
+  revalidatePath("/wantlist");
+}
+
+/** Save which variant the collector is hunting for on a want. */
+export async function setWantedVariantAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const ctx = await requireUserDb();
+  if (!ctx || !id) return;
+  const variant = String(formData.get("wantedVariant") ?? "")
+    .slice(0, 120)
+    .trim();
+  try {
+    await ctx.db
+      .update(t.posters)
+      .set({ wantedVariant: variant || null })
+      .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  } catch {
+    // wanted_variant not migrated yet (0020)
+  }
+  revalidatePath("/wantlist");
+}
+
+/** Opt the viewer's wantlist in or out of public sharing (default off). */
+export async function setWantlistPublicAction(formData: FormData) {
+  const ctx = await requireUserDb();
+  if (!ctx) return;
+  const isPublic = formData.get("public") === "1";
+  try {
+    await ctx.db
+      .insert(t.userPrefs)
+      .values({ userId: ctx.userId, wantlistPublic: isPublic })
+      .onConflictDoUpdate({
+        target: t.userPrefs.userId,
+        set: { wantlistPublic: isPublic, updatedAt: new Date() },
+      });
+  } catch {
+    // user_pref not migrated yet (0020)
+  }
+  revalidatePath("/wantlist");
+}
+
+const FLAG_ENTITIES = new Set([
+  "show",
+  "poster",
+  "design",
+  "artist",
+  "venue",
+  "user",
+]);
 const FLAG_REASONS = new Set([
   "duplicate",
   "wrong_info",

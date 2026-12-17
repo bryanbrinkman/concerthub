@@ -121,6 +121,12 @@ export interface Poster {
   acquiredOn?: string;
   acquiredPrice?: string;
   privateNotes?: string;
+  /** Where the copy came from — owner-only, like price/notes. */
+  acquiredFrom?: string;
+  /* Wantlist fields (want-state copies). These two may render on an
+     opt-in public wantlist — never private data. */
+  wantPriority?: boolean;
+  wantedVariant?: string;
   title: string;
   /** The print artist / designer, not the band. */
   designer: string;

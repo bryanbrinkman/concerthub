@@ -80,7 +80,9 @@ const entityHref = (entity: string, id: string): string | null =>
       ? `/posters/${id}`
       : entity === "design"
         ? `/designs/${id}`
-        : null;
+        : entity === "user"
+          ? `/u/${id}`
+          : null;
 
 export default async function IntegrityPage() {
   if (!(await isAdmin())) {

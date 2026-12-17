@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 
 import { removeShowAction, toggleFavoriteAction } from "@/app/show-actions";
+import { attendShowAction } from "@/app/manage-actions";
+import { getDb } from "@/lib/db";
+import * as t from "@/lib/db/schema";
+import { eq, sql } from "drizzle-orm";
 
 import {
   ephemeraForShow,
@@ -123,7 +127,46 @@ export default async function ShowDetailPage({
       } as Show,
       publicShow.primaryArtistName,
     );
-    return <PublicShowView show={publicShow} setlist={publicSetlist} />;
+    // Aggregate attendance (count only — never who) + "I was there" for
+    // signed-in viewers. Attendance is independent of owning/wanting.
+    let attendees = 0;
+    const pdb = getDb();
+    if (pdb) {
+      try {
+        const [row] = await pdb
+          .select({ n: sql<number>`count(*)` })
+          .from(t.userShows)
+          .where(eq(t.userShows.showId, publicShow.id));
+        attendees = Number(row?.n ?? 0);
+      } catch {
+        // count unavailable — bar still renders the action
+      }
+    }
+    const signedIn = Boolean(archive.userId);
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
+          <p className="text-sm text-muted-foreground">
+            {attendees > 0
+              ? `${attendees} collector${attendees === 1 ? "" : "s"} ${attendees === 1 ? "was" : "were"} there`
+              : "Were you at this show?"}
+          </p>
+          {signedIn ? (
+            <form action={attendShowAction}>
+              <input type="hidden" name="showId" value={publicShow.id} />
+              <Button type="submit" size="sm">
+                I was there
+              </Button>
+            </form>
+          ) : (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/login?mode=signup">I was there — sign up</Link>
+            </Button>
+          )}
+        </div>
+        <PublicShowView show={publicShow} setlist={publicSetlist} />
+      </div>
+    );
   }
 
   const artist = findArtist(archive, show.artistId);

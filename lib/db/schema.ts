@@ -318,7 +318,39 @@ export const posters = pgTable("poster", {
   createdAt: timestamp("created_at", { mode: "string", withTimezone: true }),
   updatedAt: timestamp("updated_at", { mode: "string", withTimezone: true }),
   verification: text("verification"),
+  /* Collecting loop (drizzle/0020). acquiredFrom is owner-private like
+     price/notes; wantPriority + wantedVariant describe a WANT copy and
+     may render on an opt-in public wantlist. */
+  acquiredFrom: text("acquired_from"),
+  wantPriority: boolean("want_priority"),
+  wantedVariant: text("wanted_variant"),
 });
+
+/** Per-user settings (drizzle/0020) — separate table so the auth
+ * adapter's full-row user selects never see migration lag. */
+export const userPrefs = pgTable("user_pref", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  wantlistPublic: boolean("wantlist_public").notNull().default(false),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow(),
+});
+
+/** Collector-to-collector blocks (drizzle/0020): hides Trading Post
+ * listings and interest in both directions. */
+export const userBlocks = pgTable(
+  "user_block",
+  {
+    blockerId: text("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: text("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
+);
 
 /** Historical / alternate venue names (drizzle/0018). The alias column
  * stores the NORMALIZED form (lib/normalize.ts) — a match key, not a

@@ -472,6 +472,7 @@ export async function addPosterAction(formData: FormData) {
     acquiredOn: optional(str(formData, "acquiredOn")),
     acquiredPrice: optional(str(formData, "acquiredPrice")),
     privateNotes: optional(str(formData, "privateNotes")),
+    acquiredFrom: optional(str(formData, "acquiredFrom")),
   };
   try {
     await db.insert(t.posters).values(values);
@@ -491,6 +492,7 @@ export async function addPosterAction(formData: FormData) {
       valueCents: _i,
       valueSource: _j,
       valuedAt: _k,
+      acquiredFrom: _l,
       ...legacy
     } = values;
     await db.insert(t.posters).values(legacy);
@@ -660,6 +662,7 @@ export async function updatePosterAction(formData: FormData) {
     acquiredOn: optional(str(formData, "acquiredOn")) ?? null,
     acquiredPrice: optional(str(formData, "acquiredPrice")) ?? null,
     privateNotes: optional(str(formData, "privateNotes")) ?? null,
+    acquiredFrom: optional(str(formData, "acquiredFrom")) ?? null,
   };
   const where = and(eq(t.posters.id, posterId), eq(t.posters.userId, userId));
   try {
@@ -680,6 +683,7 @@ export async function updatePosterAction(formData: FormData) {
       valueSource: _j,
       valuedAt: _k,
       updatedAt: _l,
+      acquiredFrom: _m,
       ...legacy
     } = set;
     await db.update(t.posters).set(legacy).where(where);
@@ -694,6 +698,7 @@ export async function updatePosterAction(formData: FormData) {
       valueSource: _p4,
       valuedAt: _p5,
       updatedAt: _p6,
+      acquiredFrom: _p7,
       ...publicChange
     } = set;
     await db.insert(t.recordRevisions).values({

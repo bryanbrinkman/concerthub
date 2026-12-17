@@ -787,6 +787,7 @@ export default async function PosterRecordPage({
             mine.framed ||
             mine.acquiredOn ||
             mine.acquiredPrice ||
+            mine.acquiredFrom ||
             mine.valueCents != null ||
             mine.expressoBeansId ||
             mine.privateNotes) ? (
@@ -820,6 +821,12 @@ export default async function PosterRecordPage({
                     <div className="flex gap-3">
                       <dt className="w-32 shrink-0 text-muted-foreground">Paid</dt>
                       <dd className="min-w-0 flex-1 font-medium">{mine.acquiredPrice}</dd>
+                    </div>
+                  ) : null}
+                  {mine.acquiredFrom ? (
+                    <div className="flex gap-3">
+                      <dt className="w-32 shrink-0 text-muted-foreground">Source</dt>
+                      <dd className="min-w-0 flex-1 font-medium">{mine.acquiredFrom}</dd>
                     </div>
                   ) : null}
                   {mine.valueCents != null ? (

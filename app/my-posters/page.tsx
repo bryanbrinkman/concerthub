@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { Award, Frame, Plus } from "lucide-react";
 
-import { findArtist, findShow, getArchive, posterState } from "@/lib/archive";
+import {
+  findArtist,
+  findShow,
+  findVenue,
+  getArchive,
+  posterState,
+} from "@/lib/archive";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { enrichPosters } from "@/lib/expressobeans";
@@ -18,9 +24,21 @@ export const metadata = { title: "My Posters" };
 export default async function MyPostersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; missing?: string }>;
+  searchParams: Promise<{
+    state?: string;
+    missing?: string;
+    sort?: string;
+    framed?: string;
+    technique?: string;
+  }>;
 }) {
-  const { state: stateFilter, missing } = await searchParams;
+  const {
+    state: stateFilter,
+    missing,
+    sort,
+    framed: framedFilter,
+    technique: techniqueFilter,
+  } = await searchParams;
   const archive = await getArchive();
   let filtered = archive.posters;
   if (stateFilter) {
@@ -37,6 +55,52 @@ export default async function MyPostersPage({
   } else if (missing === "edition") {
     filtered = filtered.filter((p) => !p.editions?.[0]?.runSize);
   }
+  if (framedFilter === "1") filtered = filtered.filter((p) => p.framed);
+  if (techniqueFilter) {
+    filtered = filtered.filter((p) =>
+      (p.editions?.[0]?.technique ?? "")
+        .toLowerCase()
+        .includes(techniqueFilter.toLowerCase()),
+    );
+  }
+
+  // Collection sorting — every axis the collection tracks.
+  const showOf = (p: (typeof filtered)[number]) =>
+    p.showId ? findShow(archive, p.showId) : undefined;
+  const performerOf = (p: (typeof filtered)[number]) => {
+    const show = showOf(p);
+    return show ? findArtist(archive, show.artistId)?.name ?? "" : "";
+  };
+  const venueOf = (p: (typeof filtered)[number]) => {
+    const show = showOf(p);
+    return show ? findVenue(archive, show.venueId)?.name ?? "" : "";
+  };
+  const byText = (fn: (p: (typeof filtered)[number]) => string) =>
+    (a: (typeof filtered)[number], b: (typeof filtered)[number]) =>
+      fn(a).localeCompare(fn(b)) || a.year - b.year;
+  const sorters: Record<
+    string,
+    (a: (typeof filtered)[number], b: (typeof filtered)[number]) => number
+  > = {
+    acquired: (a, b) =>
+      (b.acquiredOn ?? "").localeCompare(a.acquiredOn ?? "") ||
+      a.title.localeCompare(b.title),
+    "show-date": (a, b) =>
+      (showOf(b)?.date ?? "").localeCompare(showOf(a)?.date ?? ""),
+    performer: byText(performerOf),
+    "poster-artist": byText((p) =>
+      p.designer === "Unknown" ? "zzz" : p.designer,
+    ),
+    venue: byText(venueOf),
+    year: (a, b) => b.year - a.year,
+    technique: byText((p) => p.editions?.[0]?.technique ?? "zzz"),
+    edition: (a, b) =>
+      (a.editions?.[0]?.runSize ?? Number.MAX_SAFE_INTEGER) -
+      (b.editions?.[0]?.runSize ?? Number.MAX_SAFE_INTEGER),
+    framed: (a, b) => Number(b.framed ?? false) - Number(a.framed ?? false),
+  };
+  if (sort && sorters[sort]) filtered = [...filtered].sort(sorters[sort]);
+
   const enriched = await enrichPosters(filtered);
 
   // Collection payoff — the immediate personal benefit of cataloging:
@@ -270,10 +334,73 @@ export default async function MyPostersPage({
           actionHref="/add/poster"
         />
       ) : (
-        <PosterRack
-          posters={rackPosters}
-          collections={archive.collections.map((c) => ({ id: c.id, name: c.name }))}
-        />
+        <div className="space-y-4">
+          {/* Collection management: sort + filter every tracked axis, and
+              export the whole collection (your own data, private fields
+              included) as CSV. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <form
+              action="/my-posters"
+              method="get"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {stateFilter ? (
+                <input type="hidden" name="state" value={stateFilter} />
+              ) : null}
+              {missing ? (
+                <input type="hidden" name="missing" value={missing} />
+              ) : null}
+              <label htmlFor="collection-sort" className="text-xs text-muted-foreground">
+                Sort
+              </label>
+              <select
+                id="collection-sort"
+                name="sort"
+                defaultValue={sort ?? ""}
+                className="h-8 rounded-lg border border-border bg-secondary px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">Newest year</option>
+                <option value="acquired">Date acquired</option>
+                <option value="show-date">Concert date</option>
+                <option value="performer">Performer</option>
+                <option value="poster-artist">Poster artist</option>
+                <option value="venue">Venue</option>
+                <option value="year">Year</option>
+                <option value="technique">Printing method</option>
+                <option value="edition">Edition size</option>
+                <option value="framed">Framed first</option>
+              </select>
+              <input
+                name="technique"
+                defaultValue={techniqueFilter ?? ""}
+                placeholder="Printing method…"
+                className="h-8 w-36 rounded-lg border border-border bg-secondary px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  name="framed"
+                  value="1"
+                  defaultChecked={framedFilter === "1"}
+                  className="h-3.5 w-3.5 accent-[#f5a524]"
+                />
+                Framed only
+              </label>
+              <Button type="submit" variant="outline" size="sm">
+                Apply
+              </Button>
+            </form>
+            <Button asChild variant="outline" size="sm" className="ml-auto">
+              <a href="/api/export/collection" download>
+                Export CSV
+              </a>
+            </Button>
+          </div>
+          <PosterRack
+            posters={rackPosters}
+            collections={archive.collections.map((c) => ({ id: c.id, name: c.name }))}
+          />
+        </div>
       )}
     </div>
   );
