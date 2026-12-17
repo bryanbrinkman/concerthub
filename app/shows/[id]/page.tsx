@@ -51,6 +51,7 @@ import { MediaLinksCard } from "@/components/media-links-card";
 import { ShareButton } from "@/components/share-button";
 import { JsonLd } from "@/components/json-ld";
 import { PublicShowView } from "@/components/public-show-view";
+import { ReportFlag } from "@/components/report-flag";
 import { getPublicShow } from "@/lib/public";
 import { isFestival as isFestivalEvent } from "@/lib/billing";
 import {
@@ -507,6 +508,7 @@ export default async function ShowDetailPage({
             {memoryPanel}
           </div>
           <MediaLinksCard links={links} />
+          <ReportFlag entity="show" entityId={show.id} signedIn={canEdit} />
         </aside>
       </div>
     </div>

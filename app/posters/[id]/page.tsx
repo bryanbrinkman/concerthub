@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/page-header";
 import { PosterGallery } from "@/components/poster-gallery";
 import { StateBadge } from "@/components/state-badge";
 import { JsonLd } from "@/components/json-ld";
+import { ReportFlag } from "@/components/report-flag";
 import { getPublicPoster } from "@/lib/public";
 import {
   breadcrumbJsonLd,
@@ -349,6 +350,21 @@ export default async function PosterRecordPage({
     }
   }
 
+  // Verification status (0018) — isolated so a pending migration hides
+  // the badge instead of breaking the page.
+  let verified = false;
+  if (db) {
+    try {
+      const [v] = await db
+        .select({ verification: t.posters.verification })
+        .from(t.posters)
+        .where(eq(t.posters.id, record.id));
+      verified = v?.verification === "verified";
+    } catch {
+      // verification not migrated yet (0018)
+    }
+  }
+
   // Live eBay asking-price comps (official Browse API). Renders nothing
   // when EBAY_* keys aren't configured; cached ~6h per query.
   const comps = await searchEbayComps(
@@ -379,6 +395,7 @@ export default async function PosterRecordPage({
   const editionSize = formatEditionSize(edition);
   if (editionSize) rows.push(["Dimensions", editionSize]);
   if (edition?.technique) rows.push(["Printing method", edition.technique]);
+  if (edition?.printer) rows.push(["Printer", edition.printer]);
   if (edition?.runSize)
     rows.push([
       "Edition size",
@@ -509,7 +526,14 @@ export default async function PosterRecordPage({
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle>Print details</CardTitle>
-              <StateBadge state={record.state} />
+              <div className="flex items-center gap-2">
+                {verified ? (
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-300">
+                    Verified
+                  </span>
+                ) : null}
+                <StateBadge state={record.state} />
+              </div>
             </CardHeader>
             <CardContent>
               <dl className="space-y-2 text-sm">
@@ -823,6 +847,11 @@ export default async function PosterRecordPage({
       {relatedGrid(variantFamily, "Variants of this design")}
       {relatedGrid(sameBand, `More posters — ${record.artistName ?? "this band"}`)}
       {relatedGrid(samePosterArtist, `More by ${record.designer}`)}
+      <ReportFlag
+        entity="poster"
+        entityId={record.id}
+        signedIn={viewerId != null}
+      />
     </div>
   );
 }

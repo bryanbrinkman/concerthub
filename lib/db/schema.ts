@@ -161,6 +161,11 @@ export const shows = pgTable(
     /** setlist.fm setlist id — dedupe key for imports. */
     setlistFmId: text("setlist_fm_id"),
     setlistFmUrl: text("setlist_fm_url"),
+    /* Provenance (drizzle/0018). Declared nullable in TS (DB supplies
+       defaults) so legacy-fallback reads stay simple on lagging schemas. */
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { mode: "string", withTimezone: true }),
+    updatedAt: timestamp("updated_at", { mode: "string", withTimezone: true }),
   },
   (t) => [uniqueIndex("show_setlist_fm_idx").on(t.setlistFmId)],
 );
@@ -305,6 +310,59 @@ export const posters = pgTable("poster", {
   valueCents: integer("value_cents"),
   valueSource: text("value_source"),
   valuedAt: timestamp("valued_at", { mode: "string", withTimezone: true }),
+  /* Provenance (drizzle/0018). Nullable in TS; DB defaults apply.
+     verification: unverified | community | verified (null = unverified). */
+  createdAt: timestamp("created_at", { mode: "string", withTimezone: true }),
+  updatedAt: timestamp("updated_at", { mode: "string", withTimezone: true }),
+  verification: text("verification"),
+});
+
+/** Historical / alternate venue names (drizzle/0018). The alias column
+ * stores the NORMALIZED form (lib/normalize.ts) — a match key, not a
+ * display value — so renamed venues and alternate spellings resolve to
+ * the canonical venue row at upsert time. */
+export const venueAliases = pgTable(
+  "venue_alias",
+  {
+    venueId: text("venue_id")
+      .notNull()
+      .references(() => venues.id, { onDelete: "cascade" }),
+    alias: text("alias").notNull(),
+    city: text("city").notNull().default(""),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.venueId, t.alias] })],
+);
+
+/** Community reports + moderation queue for disputed info (drizzle/0018).
+ * entity: show | poster | design | artist | venue.
+ * reason: duplicate | wrong_info | invalid_performer | other.
+ * status: open | resolved | dismissed. */
+export const recordFlags = pgTable("record_flag", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  reason: text("reason").notNull(),
+  detail: text("detail"),
+  reporterId: text("reporter_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  status: text("status").notNull().default("open"),
+  resolution: text("resolution"),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  resolvedAt: timestamp("resolved_at", { mode: "date" }),
+});
+
+/** Append-only edit log for communal + catalog records (drizzle/0018).
+ * `change` holds the fields written (owner-private poster fields are
+ * excluded before logging). */
+export const recordRevisions = pgTable("record_revision", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  editorId: text("editor_id"),
+  change: jsonb("change").notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
 });
 
 /**

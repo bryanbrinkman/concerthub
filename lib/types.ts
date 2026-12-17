@@ -85,6 +85,8 @@ export interface Edition {
   /** The collector's copy number within the run, if owned. */
   copyNumber?: number;
   technique?: string; // e.g. "6-color screen print"
+  /** Print shop / printer credit (e.g. "D&L Screenprinting"). */
+  printer?: string;
   /** Physical size in inches — structured so sizes are computable. */
   widthIn?: number;
   heightIn?: number;

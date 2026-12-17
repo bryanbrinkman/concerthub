@@ -83,6 +83,33 @@ that artwork, aggregating all copies across collectors.
 - No migration needed (0015 already live). Design pages with ≥2 linked
   copies join the sitemap later (avoid thin duplicates at first).
 
+### Phase 1.5 — Data integrity  ✅ (shipped; migration 0018)
+Five workstreams from the integrity brief, all additive:
+- **Concert dedup**: candidate detection (setlist.fm ids, normalized
+  performer/venue names, local dates) in `lib/integrity.ts`; human
+  review in `/admin/integrity` + dry-run `npm run db:audit`; merge
+  machinery (`lib/merge.ts`) re-points every poster/attendance/memory/
+  photo/ephemera/collection row before deleting the duplicate — nothing
+  auto-merges, and early/late-show + festival groups are labeled as
+  possibly legitimate.
+- **Performer cleanup**: `classifyPerformerName` (days, dates, stages,
+  schedule labels, combined strings) blocks hard junk at every lineup
+  entry point, surfaces the rest for admin review (merge / remove /
+  delete-if-unused). Collabs, co-headliners and festivals stay legal.
+- **Venue normalization**: `venue_alias` table + normalized match keys;
+  merges record the dropped spelling as an alias so future adds resolve
+  canonically. Same-name-different-city venues are never flagged.
+- **Poster metadata**: `printer` on editions; `verification` status on
+  copies (badge renders when verified); `posterDisplayTitle` helper;
+  canonical design / variant / copy separation already live (0013/0015).
+- **Provenance**: `created_by`/`created_at`/`updated_at` on shows and
+  posters; `record_revision` edit log (owner-private fields scrubbed);
+  `record_flag` community reports → admin moderation queue; "Report an
+  issue" on show/poster/design pages; Explore no longer labels
+  posterographies "complete".
+Follow-ups: artist alias table (a-ka names), design-level dedup/merge
+(Phase 3), verification workflow UI (who verifies, evidence links).
+
 ### Phase 2 — The memory loop (the differentiator)
 Letterboxd's trick: the log entry is personal, the catalog communal.
 - "The night this is from": poster pages surface the owner's memory +

@@ -216,12 +216,20 @@ export default async function AdminPage({
             : "Signups and contributions. (You're not signed in, so no account is excluded — sign in to hide your own activity.)"
         }
         actions={
-          <form action={adminLogoutAction}>
-            <Button type="submit" variant="outline" size="sm">
-              <LogOut />
-              Exit admin
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/integrity">
+                <ShieldCheck />
+                Data integrity
+              </Link>
             </Button>
-          </form>
+            <form action={adminLogoutAction}>
+              <Button type="submit" variant="outline" size="sm">
+                <LogOut />
+                Exit admin
+              </Button>
+            </form>
+          </div>
         }
       />
 

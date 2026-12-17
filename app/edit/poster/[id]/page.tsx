@@ -234,6 +234,14 @@ export default async function EditPosterPage({
                   className={inputClass}
                 />
               </Field>
+              <Field label="Printer (print shop)">
+                <input
+                  name="printer"
+                  defaultValue={edition?.printer ?? ""}
+                  placeholder="D&L Screenprinting"
+                  className={inputClass}
+                />
+              </Field>
               <Field label="Width (inches)">
                 <input
                   name="widthIn"

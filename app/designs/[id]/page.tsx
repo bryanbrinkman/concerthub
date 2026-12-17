@@ -2,13 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 
+import { currentUserId } from "@/auth";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
+import { ReportFlag } from "@/components/report-flag";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { JsonLd } from "@/components/json-ld";
 import { breadcrumbJsonLd, posterJsonLd, routeMetadata } from "@/lib/seo";
 import { formatShortDate, posterArtistSlug } from "@/lib/utils";
+import { posterDisplayTitle } from "@/lib/normalize";
 
 /**
  * Canonical design page — the Discogs move. One public page per
@@ -122,13 +125,20 @@ export async function generateMetadata({
   const bundle = await loadDesign(id);
   if (!bundle) return { title: "Poster design" };
   const { design, show, copies } = bundle;
-  const subject = show?.artistName ?? design.title;
+  // Consistent display title from available metadata — unknowns drop out.
+  const display = posterDisplayTitle({
+    artistName: show?.artistName,
+    venueName: show?.venueName,
+    city: show?.venueCity,
+    year: design.year ?? undefined,
+    fallbackTitle: design.title,
+  });
   const by =
     design.designer && design.designer !== "Unknown"
       ? ` by ${design.designer}`
       : "";
   return routeMetadata({
-    title: `${subject} ${design.year ?? ""} Poster Design${by} | Concert Collect`.replace(/\s+/g, " "),
+    title: `${display}${by} — Concert Poster Design | Concert Collect`,
     description: `${design.title}${by} — the canonical record for this concert poster design, with every documented copy${show ? ` from ${show.artistName} at ${show.venueName}` : ""}.`,
     path: `/designs/${id}`,
     image: design.imageUrl ?? copies.find((c) => c.imageUrl)?.imageUrl ?? undefined,
@@ -144,6 +154,7 @@ export default async function DesignPage({
   const bundle = await loadDesign(id);
   if (!bundle) notFound();
   const { design, show, copies } = bundle;
+  const viewerId = await currentUserId();
 
   const heroImage =
     design.imageUrl ?? copies.find((c) => c.imageUrl)?.imageUrl ?? null;
@@ -316,6 +327,12 @@ export default async function DesignPage({
           </div>
         </section>
       ) : null}
+
+      <ReportFlag
+        entity="design"
+        entityId={design.id}
+        signedIn={viewerId != null}
+      />
     </div>
   );
 }

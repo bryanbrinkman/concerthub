@@ -181,6 +181,13 @@ export default async function AddPosterPage({
                   className={inputClass}
                 />
               </Field>
+              <Field label="Printer (print shop)">
+                <input
+                  name="printer"
+                  placeholder="D&L Screenprinting"
+                  className={inputClass}
+                />
+              </Field>
               <Field label="Width (inches)">
                 <input
                   name="widthIn"

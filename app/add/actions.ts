@@ -17,6 +17,8 @@ import {
   type LineupEntry,
 } from "@/lib/upserts";
 import { normalizeUrl, parseUsdToCents } from "@/lib/utils";
+import { isUndefinedColumn } from "@/lib/resilience";
+import { classifyPerformerName } from "@/lib/normalize";
 import { getExpressoBeansDetails } from "@/lib/expressobeans";
 import { parseSetlistFmUrl } from "@/lib/setlistfm";
 import { createShow } from "@/lib/show-create";
@@ -60,27 +62,6 @@ const posInches = (formData: FormData, key: string): number | undefined => {
  * read fallbacks in lib/archive.ts so poster writes never crash when a
  * pending migration (e.g. 0011 poster_type) lags behind a deploy.
  */
-function isUndefinedColumn(error: unknown): boolean {
-  // Drizzle wraps driver errors (DrizzleQueryError with the Postgres error
-  // as `cause`), so walk the cause chain — checking only the top level
-  // misses the 42703 and lets a lagging migration crash the action.
-  let e = error as
-    | { code?: string; message?: string; cause?: unknown }
-    | null
-    | undefined;
-  for (let depth = 0; e && depth < 5; depth++) {
-    if (
-      e.code === "42703" ||
-      (typeof e.message === "string" &&
-        /column .* does not exist/i.test(e.message))
-    ) {
-      return true;
-    }
-    e = e.cause as typeof e;
-  }
-  return false;
-}
-
 const BILLING_ROLES = new Set([
   "headliner",
   "co_headliner",
@@ -112,6 +93,9 @@ const parseLineup = (formData: FormData, primaryName: string): LineupEntry[] => 
     const name = raw.trim();
     const key = name.toLowerCase();
     if (!name || seen.has(key)) return;
+    // Schedule noise ("Saturday", "Main Stage", "June 7") never becomes
+    // an artist row; borderline names pass and surface in the admin audit.
+    if (classifyPerformerName(name).hard) return;
     seen.add(key);
     entries.push({
       name,
@@ -180,8 +164,21 @@ export async function updateShowAction(formData: FormData) {
   if (!showId) return;
   await assertOwnsShow(db, userId, showId);
 
+  // Explicit columns: a full select() would reference newer provenance
+  // columns (0018) and throw on a lagging schema before the fill-only
+  // update even runs.
   const [show] = await db
-    .select()
+    .select({
+      id: t.shows.id,
+      artistId: t.shows.artistId,
+      date: t.shows.date,
+      name: t.shows.name,
+      eventType: t.shows.eventType,
+      endDate: t.shows.endDate,
+      showTime: t.shows.showTime,
+      tourId: t.shows.tourId,
+      setlistFmId: t.shows.setlistFmId,
+    })
     .from(t.shows)
     .where(eq(t.shows.id, showId));
   if (!show) return;
@@ -243,6 +240,22 @@ export async function updateShowAction(formData: FormData) {
 
   if (Object.keys(set).length > 0) {
     await db.update(t.shows).set(set).where(eq(t.shows.id, showId));
+    // Provenance (0018): stamp the edit + log what was filled in.
+    // Best-effort — a lagging schema never blocks the edit itself.
+    try {
+      await db
+        .update(t.shows)
+        .set({ updatedAt: new Date().toISOString() })
+        .where(eq(t.shows.id, showId));
+      await db.insert(t.recordRevisions).values({
+        entity: "show",
+        entityId: showId,
+        editorId: userId,
+        change: set,
+      });
+    } catch {
+      // record_revision / updated_at not migrated yet (0018)
+    }
   }
 
   // The bill is ADDITIVE: add the primary act + any performers the form
@@ -316,7 +329,9 @@ async function resolvePosterTarget(
     const lineupNames = String(formData.get("festivalLineup") ?? "")
       .split(/[\n,]/)
       .map((s) => s.trim())
-      .filter(Boolean);
+      // Pasted festival schedules carry day/stage labels — drop the
+      // unambiguous noise so it never becomes an artist row.
+      .filter((name) => name && !classifyPerformerName(name).hard);
     // Need a name, place, date, and at least one act to make a real event.
     if (festivalName && venueName && date && lineupNames.length > 0) {
       const [primary, ...rest] = lineupNames;
@@ -381,6 +396,7 @@ export async function addPosterAction(formData: FormData) {
     heightIn: posInches(formData, "heightIn"),
     signed: formData.get("signed") !== null,
     markings: optional(str(formData, "markings")),
+    printer: optional(str(formData, "printer")),
   };
 
   // First image is the cover; the rest are detail shots.
@@ -528,6 +544,7 @@ export async function updatePosterAction(formData: FormData) {
     heightIn: posInches(formData, "heightIn"),
     signed: formData.get("signed") !== null,
     markings: optional(str(formData, "markings")),
+    printer: optional(str(formData, "printer")),
   };
 
   const imageUrls = formData
@@ -621,6 +638,7 @@ export async function updatePosterAction(formData: FormData) {
     designer,
     year,
     notes: optional(str(formData, "notes")) ?? null,
+    updatedAt: new Date().toISOString(),
     valueCents: newValueCents,
     valueSource: newValueSource,
     valuedAt: newValuedAt,
@@ -659,9 +677,31 @@ export async function updatePosterAction(formData: FormData) {
       valueCents: _i,
       valueSource: _j,
       valuedAt: _k,
+      updatedAt: _l,
       ...legacy
     } = set;
     await db.update(t.posters).set(legacy).where(where);
+  }
+  // Revision log (0018), with owner-private fields scrubbed before
+  // logging. Best-effort — never blocks the edit.
+  try {
+    const {
+      acquiredPrice: _p1,
+      privateNotes: _p2,
+      valueCents: _p3,
+      valueSource: _p4,
+      valuedAt: _p5,
+      updatedAt: _p6,
+      ...publicChange
+    } = set;
+    await db.insert(t.recordRevisions).values({
+      entity: "poster",
+      entityId: posterId,
+      editorId: userId,
+      change: publicChange,
+    });
+  } catch {
+    // record_revision not migrated yet (0018)
   }
   await recordPosterArtist(db, formData, designer);
 

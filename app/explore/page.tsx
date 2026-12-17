@@ -171,8 +171,11 @@ export default async function ExplorePage() {
                           poster data
                         </p>
                       ) : (
+                        // Never claim a posterography is "complete" — every
+                        // tracked show having a poster only means no known
+                        // gaps; unknown posters and shows always may exist.
                         <p className="mt-1 text-[11px] text-emerald-400/80">
-                          Complete for known shows
+                          Every tracked show has a poster
                         </p>
                       )}
                     </div>

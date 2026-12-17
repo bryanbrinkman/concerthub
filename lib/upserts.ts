@@ -11,6 +11,7 @@ import type { Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { gradientFor } from "@/lib/gradient";
 import { posterArtistSlug } from "@/lib/utils";
+import { normalizeCity, normalizeVenueName } from "@/lib/normalize";
 
 /**
  * Deterministic canonical-design id — MUST mirror the SQL backfill in
@@ -119,6 +120,22 @@ export async function upsertVenue(
     .from(t.venues)
     .where(and(eq(t.venues.name, name), eq(t.venues.city, city)));
   if (existing[0]) return existing[0].id;
+  // Historical aliases (0018): a renamed or merged venue's old spelling
+  // resolves to the canonical row instead of minting a duplicate.
+  // Guarded — a lagging venue_alias migration falls through to create.
+  try {
+    const aliasRows = await db
+      .select({ venueId: t.venueAliases.venueId, city: t.venueAliases.city })
+      .from(t.venueAliases)
+      .where(eq(t.venueAliases.alias, normalizeVenueName(name)));
+    const cityNorm = normalizeCity(city);
+    const hit = aliasRows.find(
+      (row) => !row.city || !cityNorm || normalizeCity(row.city) === cityNorm,
+    );
+    if (hit) return hit.venueId;
+  } catch {
+    // venue_alias not migrated yet (0018)
+  }
   const inserted = await db
     .insert(t.venues)
     .values({ name, city, region, country, gradient: gradientFor(name + city) })

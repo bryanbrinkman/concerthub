@@ -18,6 +18,7 @@ import {
   type LineupEntry,
 } from "@/lib/upserts";
 import { parseSetlistFmUrl } from "@/lib/setlistfm";
+import { isUndefinedColumn } from "@/lib/resilience";
 
 export const EVENT_TYPES = new Set([
   "concert",
@@ -116,22 +117,36 @@ export async function createShow(
 
   let showId = existing[0]?.id;
   if (!showId) {
-    const inserted = await db
-      .insert(t.shows)
-      .values({
-        artistId,
-        venueId,
-        tourId,
-        name: eventName,
-        eventType,
-        date,
-        endDate,
-        showTime: input.showTime?.trim() || undefined,
-        gradient: gradientFor((eventName ?? artistName) + date),
-        setlistFmId,
-        setlistFmUrl: setlistFmId ? setlistFmUrl : undefined,
-      })
-      .returning({ id: t.shows.id });
+    const values = {
+      artistId,
+      venueId,
+      tourId,
+      name: eventName,
+      eventType,
+      date,
+      endDate,
+      showTime: input.showTime?.trim() || undefined,
+      gradient: gradientFor((eventName ?? artistName) + date),
+      setlistFmId,
+      setlistFmUrl: setlistFmId ? setlistFmUrl : undefined,
+      // Provenance (0018): who contributed this communal record.
+      createdBy: userId,
+    };
+    let inserted: Array<{ id: string }>;
+    try {
+      inserted = await db
+        .insert(t.shows)
+        .values(values)
+        .returning({ id: t.shows.id });
+    } catch (error) {
+      // created_by not migrated yet (0018) — insert the legacy shape.
+      if (!isUndefinedColumn(error)) throw error;
+      const { createdBy: _a, ...legacy } = values;
+      inserted = await db
+        .insert(t.shows)
+        .values(legacy)
+        .returning({ id: t.shows.id });
+    }
     showId = inserted[0].id;
     await setShowLineup(db, showId, [
       { name: artistName, role: "headliner" },

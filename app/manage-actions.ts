@@ -102,6 +102,42 @@ export async function refreshPosterValueAction(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+const FLAG_ENTITIES = new Set(["show", "poster", "design", "artist", "venue"]);
+const FLAG_REASONS = new Set([
+  "duplicate",
+  "wrong_info",
+  "invalid_performer",
+  "other",
+]);
+
+/**
+ * Community report: any signed-in collector can flag a record as a
+ * duplicate or as carrying wrong info. Flags go to the admin moderation
+ * queue (/admin/integrity) — they never change the record directly.
+ */
+export async function reportFlagAction(formData: FormData) {
+  const ctx = await requireUserDb();
+  if (!ctx) return;
+  const entity = String(formData.get("entity") ?? "");
+  const entityId = String(formData.get("entityId") ?? "");
+  const reason = String(formData.get("reason") ?? "");
+  if (!FLAG_ENTITIES.has(entity) || !entityId || !FLAG_REASONS.has(reason)) {
+    return;
+  }
+  try {
+    await ctx.db.insert(t.recordFlags).values({
+      entity,
+      entityId,
+      reason,
+      detail: String(formData.get("detail") ?? "").slice(0, 1000) || null,
+      reporterId: ctx.userId,
+    });
+  } catch {
+    // record_flag not migrated yet (0018)
+  }
+  revalidatePath("/", "layout");
+}
+
 /**
  * Save an eBay-derived estimate (median asking price from the live comps
  * card) as the owner's poster value. The number is the owner's own
