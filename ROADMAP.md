@@ -1,0 +1,134 @@
+# Concert Collect — Implementation Roadmap
+
+Concert Collect is the definitive community archive for concert posters:
+poster-first, show-connected, memory-anchored. The product combines the
+catalog backbone of **Discogs**, the personal-log warmth of **Letterboxd**,
+the collector market intelligence of **Expresso Beans**, and the live-music
+ground truth of **Setlist.fm** — around one differentiating triangle:
+**the concert ↔ the artwork ↔ the personal memory**.
+
+This roadmap was written against a full audit of the repository
+(December 2026). Phases are additive, migration-backward-compatible, and
+sequenced so each ships value alone.
+
+---
+
+## Current state (what already exists — do not rebuild)
+
+**Stack**: Next.js 15 App Router + React 19 RSC, Tailwind v4 (amber/gold
+theme tokens in `app/globals.css`), Drizzle ORM on Neon Postgres
+(`lib/db/schema.ts`; idempotent SQL migrations in `drizzle/` run manually
+in the Neon SQL editor — 0000–0017 all applied), Auth.js v5 (Google +
+credentials), deployed on Vercel (auto-deploy from this branch).
+
+**Catalog backbone (Discogs pillar)**
+- Communal tables: artists, venues, tours, shows, show_performers
+  (billing-aware lineups), poster_artists (designer entity + website).
+- `poster_design` (0015): canonical design keyed by deterministic md5 of
+  show|title|designer; copies link via `posters.design_id`. Backfilled.
+  First consumer: cross-collector have/want counts on poster pages.
+- Communal-data protection: show edits are fill-only; lineups additive;
+  user-owned rows owner-scoped in every WHERE.
+- Variant graph (`posters.variant_of`), poster types (show/tour/festival).
+- Provenance: `source_name`/`source_url` + visible "Catalog data via …"
+  credit (0016); Expresso Beans ids render credit links.
+
+**Collection & memory (Letterboxd pillar)**
+- Collection states (Have/Want/Trade/Sale) with one-click switcher.
+- Copy-level fields (0014): condition, framed, acquiredOn, acquiredPrice,
+  privateNotes — price/notes owner-only by structure.
+- Valuation (0017): value_cents/source/valued_at; EB community value via
+  human-in-the-browser paste flow; eBay asking-price comps (Browse API,
+  keys pending); My Posters stats band with est. value tile.
+- Memories, show photos, ephemera (tickets), media links; gallery walls
+  (drag layout, aspect-true JPG export, perspective-correction tool).
+- Founding Collector badge (user_badges), collection stats, public
+  sharing: /u/[id], /c/[id], public show pages with setlists.
+
+**Integrations**
+- setlist.fm: search-first add-show wizard, attendance import, setlist
+  resolution (SETLISTFM_API_KEY).
+- Expresso Beans: *browser-powered only* — EB bot-blocks servers and its
+  robots.txt opts out of AI access (see docs/eb-probe.md). "Find on EB"
+  deep-link + URL paste + page-text paste parsing. Never crawl EB.
+- eBay: official Browse API comps in lib/ebay.ts (asking prices; sold
+  data is partner-gated at eBay).
+- Bulk tooling: scripts/seed-shows.ts (setlist.fm backbone seeder),
+  scripts/import-posters.ts (CSV with per-row source credit).
+
+**SEO**: per-record metadata, JSON-LD (MusicEvent/VisualArtwork/etc.),
+OG image, image sitemap, poster-first root metadata.
+
+**Known constraints**
+- Dev sandbox has no node_modules; the Vercel deploy build is the compile
+  gate. Type-checks can be run in the "concerthub" cloud environment.
+- Never scrape EB or eBay; keep all external reads official-API or
+  human-carried. Credit every imported fact (source fields exist).
+- Migrations must stay idempotent + backward-compatible; resilient
+  read/write guards (cause-chain 42703 detection, legacy fallbacks) are
+  the house pattern for schema lag.
+
+---
+
+## Phases
+
+### Phase 1 — Design pages: the canonical catalog unit  ✅ (this commit)
+The Discogs move: give every `poster_design` a public page — THE page for
+that artwork, aggregating all copies across collectors.
+- `/designs/[id]`: artwork hero, design facts, the show it documents
+  (date/venue/lineup link), poster-artist link, community have/want
+  counts, copies-in-collections grid, variant context.
+- Poster (copy) pages link up to their design page; the community-count
+  line becomes that link.
+- No migration needed (0015 already live). Design pages with ≥2 linked
+  copies join the sitemap later (avoid thin duplicates at first).
+
+### Phase 2 — The memory loop (the differentiator)
+Letterboxd's trick: the log entry is personal, the catalog communal.
+- "The night this is from": poster pages surface the owner's memory +
+  photos from the linked show; prompt to write one when absent.
+- After-add prompt: adding a poster from a show you attended offers a
+  one-line memory ("What do you remember about this night?").
+- Public collector pages interleave posters with memory excerpts
+  (owner-controlled; memories get a per-item public/private flag —
+  migration 0018, additive boolean default private).
+
+### Phase 3 — Design-first browse & dedup
+- /posters browse groups copies under designs (toggle, then default).
+- Merge tool for duplicate designs (owner-safe: re-points design_id,
+  never deletes copies); admin-only at first.
+- Design pages with ≥2 copies enter the sitemap; VisualArtwork JSON-LD
+  moves design-canonical.
+
+### Phase 4 — Community & profiles (Letterboxd social)
+- Follow collectors (new `follows` table, additive); activity feed on
+  Explore (new poster/memory/show events, aggregated, no emails).
+- Collector profiles: top designs, recent memories, badges; richer
+  /u/[id] without exposing private fields (structural privacy stays).
+
+### Phase 5 — Trading Post v1 (EB market pillar)
+- Replace "coming soon": browse For Trade/For Sale states (already
+  tracked per copy), express interest via poster_interests (table
+  exists), in-app only — no payments, no DMs beyond interest + reply.
+- Valuation context on trade cards (est. value, EB/eBay credit lines).
+
+### Phase 6 — Data growth
+- CSV import UI wrapping scripts/import-posters.ts (file upload, dry-run
+  preview, per-row source credit required).
+- Artist partnership flow: poster-artist claim (verify via website),
+  artist-submitted posterographies.
+- Show backbone seeding runs (scripts/seed-shows.ts) per genre/scene.
+- EB partnership outreach (API/permission), eBay dev-account appeal.
+
+---
+
+## Working rules (hold for every phase)
+1. Inspect before building; improve in place; no duplicate systems.
+2. Preserve data, URLs, accounts, collections. Additive migrations only;
+   destructive ops never run from the app.
+3. No invented historical data; no demo data in production paths.
+4. No new dependencies without a named reason.
+5. Verify per phase: grep-level self-review here + type-check in the
+   concerthub cloud environment + Vercel deploy build as the final gate.
+6. Stop and hand off at anything needing production credentials, paid
+   services, or irreversible changes.

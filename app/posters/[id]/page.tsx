@@ -299,12 +299,14 @@ export default async function PosterRecordPage({
   // who-has/who-wants only, never anyone's copy details.
   let communityHave = 0;
   let communityWant = 0;
+  let designId: string | null = null;
   if (db) {
     try {
       const [me] = await db
         .select({ designId: t.posters.designId })
         .from(t.posters)
         .where(eq(t.posters.id, record.id));
+      designId = me?.designId ?? null;
       if (me?.designId) {
         const copies = await db
           .select({ state: t.posters.state, owned: t.posters.owned })
@@ -559,11 +561,24 @@ export default async function PosterRecordPage({
                   </div>
                 ) : null}
               </dl>
-              {communityHave + communityWant > 1 ? (
+              {designId || communityHave + communityWant > 1 ? (
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Community: {communityHave} collector
-                  {communityHave === 1 ? "" : "s"} have this design
-                  {communityWant > 0 ? ` · ${communityWant} want it` : ""}
+                  {communityHave + communityWant > 1 ? (
+                    <>
+                      Community: {communityHave} collector
+                      {communityHave === 1 ? "" : "s"} have this design
+                      {communityWant > 0 ? ` · ${communityWant} want it` : ""}
+                      {designId ? " · " : ""}
+                    </>
+                  ) : null}
+                  {designId ? (
+                    <Link
+                      href={`/designs/${designId}`}
+                      className="text-primary hover:underline"
+                    >
+                      View design page
+                    </Link>
+                  ) : null}
                 </p>
               ) : null}
               {credit || ebId ? (
