@@ -72,6 +72,7 @@ interface PosterRecord {
   state: PosterState;
   posterType: PosterType;
   variantOf?: string;
+  tourId?: string;
   tourName?: string;
   ownerId?: string;
   ownerName?: string;
@@ -201,6 +202,7 @@ export default async function PosterRecordPage({
       const [meta] = await db
         .select({
           posterType: t.posters.posterType,
+          tourId: t.posters.tourId,
           tourName: t.tours.name,
         })
         .from(t.posters)
@@ -209,6 +211,7 @@ export default async function PosterRecordPage({
       if (meta) {
         record.posterType = (meta.posterType ?? "show") as PosterType;
         record.tourName = meta.tourName ?? undefined;
+        record.tourId = meta.tourId ?? undefined;
       }
     } catch {
       // poster_type not migrated yet — stays "show"
@@ -293,6 +296,49 @@ export default async function PosterRecordPage({
         .limit(6);
     } catch (error) {
       console.warn("[poster record] related query failed:", error);
+    }
+  }
+  // Same tour + same venue — real entity relationships, not heuristics.
+  let sameTour: typeof sameBand = [];
+  let sameVenue: typeof sameBand = [];
+  if (db) {
+    try {
+      const tourId = record.tourId ?? (mine ? mine.tourId : undefined);
+      if (tourId) {
+        sameTour = await db
+          .select({
+            id: t.posters.id,
+            title: t.posters.title,
+            imageUrl: t.posters.imageUrl,
+            year: t.posters.year,
+          })
+          .from(t.posters)
+          .where(and(eq(t.posters.tourId, tourId), ne(t.posters.id, record.id)))
+          .limit(6);
+      }
+      if (record.showId) {
+        const [showRow] = await db
+          .select({ venueId: t.shows.venueId })
+          .from(t.shows)
+          .where(eq(t.shows.id, record.showId));
+        if (showRow) {
+          sameVenue = await db
+            .select({
+              id: t.posters.id,
+              title: t.posters.title,
+              imageUrl: t.posters.imageUrl,
+              year: t.posters.year,
+            })
+            .from(t.posters)
+            .innerJoin(t.shows, eq(t.posters.showId, t.shows.id))
+            .where(
+              and(eq(t.shows.venueId, showRow.venueId), ne(t.posters.id, record.id)),
+            )
+            .limit(6);
+        }
+      }
+    } catch (error) {
+      console.warn("[poster record] tour/venue related failed:", error);
     }
   }
 
@@ -932,6 +978,11 @@ export default async function PosterRecordPage({
       {relatedGrid(variantFamily, "Variants of this design")}
       {relatedGrid(sameBand, `More posters — ${record.artistName ?? "this band"}`)}
       {relatedGrid(samePosterArtist, `More by ${record.designer}`)}
+      {relatedGrid(sameTour, `More from ${record.tourName ?? "this tour"}`)}
+      {relatedGrid(
+        sameVenue.filter((p) => !sameBand.some((b) => b.id === p.id)),
+        `More from ${record.venueName ?? "this venue"}`,
+      )}
       <ReportFlag
         entity="poster"
         entityId={record.id}

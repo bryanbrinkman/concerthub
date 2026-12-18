@@ -221,6 +221,30 @@ analysis matches; per-field accept-all.
   numbers — real ticket-ephemera data renders them; otherwise the stub
   reads "COMMEMORATIVE STUB · NOT AN ORIGINAL TICKET".
 
+### Phase 2.95 — Between-concerts engagement  ✅ (shipped; migration 0023)
+- On This Day: personal strip on the homepage + rich cards on /activity
+  (your shows on today's date with posters, memories, photo counts);
+  the public historical section from real records stays on the home.
+- Following (follow table): performers, poster artists, venues,
+  collectors — Follow buttons on all four page types; 500-follow cap.
+- Activity feed (/activity, in main nav): derived LIVE from real rows
+  (no event table → nothing to dedupe, nothing private can leak):
+  newly archived posters, new variants, newly credited poster artists,
+  new public collections, communal show records completed. Signed-in
+  extras: "From who you follow" and "Wants of yours, available now".
+- Other people who were there: OPT-IN (user_pref.show_attendance,
+  default off; checkbox in profile visibility) — "Who was there" card
+  on show pages lists only consenting attendees; counts stay aggregate
+  for everyone else.
+- Related discovery on poster pages: same designer / same performer /
+  variant family (existing) + same tour + same venue — all from actual
+  entity relationships.
+- Notifications: in-app activity always on; optional email digest
+  (off | daily | weekly, default off) built per-user from live data,
+  skipped entirely when empty (no engagement nags), HMAC one-click
+  unsubscribe, Vercel crons in vercel.json (needs CRON_SECRET env;
+  email itself flagged on RESEND_API_KEY).
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,

@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/digest?period=daily", "schedule": "17 14 * * *" },
+    { "path": "/api/digest?period=weekly", "schedule": "23 15 * * 1" }
+  ]
+}

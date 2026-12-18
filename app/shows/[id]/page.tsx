@@ -56,6 +56,7 @@ import { ShareButton } from "@/components/share-button";
 import { JsonLd } from "@/components/json-ld";
 import { PublicShowView } from "@/components/public-show-view";
 import { ReportFlag } from "@/components/report-flag";
+import { WhoWasThere } from "@/components/who-was-there";
 import { getPublicShow } from "@/lib/public";
 import { isFestival as isFestivalEvent } from "@/lib/billing";
 import {
@@ -165,6 +166,7 @@ export default async function ShowDetailPage({
           )}
         </div>
         <PublicShowView show={publicShow} setlist={publicSetlist} />
+        <WhoWasThere showId={publicShow.id} viewerId={archive.userId} />
       </div>
     );
   }
@@ -567,6 +569,7 @@ export default async function ShowDetailPage({
             {memoryPanel}
           </div>
           <MediaLinksCard links={links} />
+          <WhoWasThere showId={show.id} viewerId={archive.userId} />
           <ReportFlag entity="show" entityId={show.id} signedIn={canEdit} />
         </aside>
       </div>

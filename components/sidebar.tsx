@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Sparkles,
   ArrowLeftRight,
   CalendarDays,
   ChevronRight,
@@ -58,6 +59,7 @@ interface NavItem {
 const MAIN_NAV: NavItem[] = [
   { label: "Home", href: "/", icon: Home },
   { label: "Posters", href: "/posters", icon: ImageIcon },
+  { label: "Activity", href: "/activity", icon: Sparkles },
   { label: "Poster Artists", href: "/poster-artists", icon: Paintbrush },
   { label: "Explore", href: "/explore", icon: Compass },
 ];

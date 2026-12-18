@@ -111,6 +111,31 @@ export default async function HomePage() {
   const signedIn = !archive.demo;
   const hasArchive = signedIn && archive.shows.length > 0;
 
+  // Personal "on this day": shows YOU attended on today's date in past
+  // years — the strongest reason to stop by between concerts.
+  const monthDay = new Date().toISOString().slice(5, 10);
+  const thisYear = new Date().toISOString().slice(0, 4);
+  const myOnThisDay = signedIn
+    ? archive.shows
+        .filter(
+          (show) =>
+            show.date.slice(5, 10) === monthDay &&
+            show.date.slice(0, 4) !== thisYear,
+        )
+        .slice(0, 3)
+        .map((show) => ({
+          id: show.id,
+          date: show.date,
+          label:
+            show.name ??
+            archive.artists.find((a) => a.id === show.artistId)?.name ??
+            "A show",
+          posterImage: postersForShow(archive, show.id).find((p) => p.imageUrl)
+            ?.imageUrl,
+          yearsAgo: Number(thisYear) - Number(show.date.slice(0, 4)),
+        }))
+    : [];
+
   return (
     <div className="space-y-16 pb-8">
       <JsonLd data={[websiteJsonLd(), organizationJsonLd()]} />
@@ -263,6 +288,37 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
+        </section>
+      ) : null}
+
+      {/* ---- You were there (personal on-this-day) ---- */}
+      {myOnThisDay.length > 0 ? (
+        <section
+          aria-label="Shows you attended on this day"
+          className="rounded-xl border border-primary/30 bg-primary/[0.05] px-4 py-3"
+        >
+          <p className="text-sm">
+            <span className="font-medium">You were there:</span>{" "}
+            {myOnThisDay.map((entry, i) => (
+              <span key={entry.id}>
+                {i > 0 ? " · " : ""}
+                <Link
+                  href={`/shows/${entry.id}`}
+                  className="text-primary hover:underline"
+                >
+                  {entry.label}
+                </Link>{" "}
+                <span className="text-muted-foreground">
+                  {entry.yearsAgo} year{entry.yearsAgo === 1 ? "" : "s"} ago
+                  today
+                </span>
+              </span>
+            ))}{" "}
+            —{" "}
+            <Link href="/activity" className="text-primary hover:underline">
+              relive it →
+            </Link>
+          </p>
         </section>
       ) : null}
 

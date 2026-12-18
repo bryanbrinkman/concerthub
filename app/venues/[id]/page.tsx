@@ -19,6 +19,9 @@ import { JsonLd } from "@/components/json-ld";
 import { PublicVenueView } from "@/components/public-venue-view";
 import { getPublicVenue } from "@/lib/public";
 import { breadcrumbJsonLd, locationLine, routeMetadata, venueJsonLd } from "@/lib/seo";
+import { FollowButton } from "@/components/follow-button";
+import { viewerFollows } from "@/lib/viewer-follows";
+import { currentUserId } from "@/auth";
 
 export async function generateMetadata({
   params,
@@ -111,9 +114,17 @@ export default async function VenueDetailPage({
           </div>
         </GradientArt>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {venue.name}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {venue.name}
+            </h1>
+            <FollowButton
+              entity="venue"
+              entityId={venue.id}
+              following={await viewerFollows("venue", venue.id)}
+              signedIn={Boolean(await currentUserId())}
+            />
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {venue.city}
             {venue.region ? `, ${venue.region}` : ""}

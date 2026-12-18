@@ -10,6 +10,8 @@ import * as t from "@/lib/db/schema";
 import { getProfileData } from "@/lib/profile";
 import { formatShortDate, parsePosterSizeIn } from "@/lib/utils";
 import { setProfileSectionsAction } from "@/app/manage-actions";
+import { FollowButton } from "@/components/follow-button";
+import { viewerFollows } from "@/lib/viewer-follows";
 import { Button } from "@/components/ui/button";
 import {
   GalleryWall,
@@ -82,16 +84,19 @@ export default async function ProfilePage({
   // Section visibility (0022) + wantlist opt-in — default: all visible.
   let sections: Record<string, boolean> = {};
   let wantlistPublic = false;
+  let showAttendance = false;
   try {
     const [pref] = await db
       .select({
         profileSections: t.userPrefs.profileSections,
         wantlistPublic: t.userPrefs.wantlistPublic,
+        showAttendance: t.userPrefs.showAttendance,
       })
       .from(t.userPrefs)
       .where(eq(t.userPrefs.userId, user.id));
     sections = pref?.profileSections ?? {};
     wantlistPublic = pref?.wantlistPublic ?? false;
+    showAttendance = pref?.showAttendance ?? false;
   } catch {
     try {
       const [pref] = await db
@@ -191,6 +196,14 @@ export default async function ProfilePage({
               Founding Collector
             </span>
           ) : null}
+          {!isOwner ? (
+            <FollowButton
+              entity="user"
+              entityId={user.id}
+              following={await viewerFollows("user", user.id)}
+              signedIn={Boolean(viewerId)}
+            />
+          ) : null}
         </div>
         <p className="mt-1.5 text-sm text-muted-foreground">
           {stats.concerts} show{stats.concerts === 1 ? "" : "s"} ·{" "}
@@ -241,6 +254,16 @@ export default async function ProfilePage({
                   {label}
                 </label>
               ))}
+              <label className="flex items-center gap-2 border-t border-border pt-1.5">
+                <input
+                  type="checkbox"
+                  name="show-attendance"
+                  defaultChecked={showAttendance}
+                  className="h-3.5 w-3.5 accent-[#f5a524]"
+                />
+                Let other attendees discover me on show pages (&ldquo;Who
+                was there&rdquo;)
+              </label>
               <p className="text-muted-foreground">
                 Wantlist sharing is on the Wantlist page; each memory has
                 its own share toggle. Prices and private notes never show

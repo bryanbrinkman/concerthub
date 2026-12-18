@@ -186,18 +186,57 @@ export async function setProfileSectionsAction(formData: FormData) {
   for (const key of PROFILE_SECTIONS) {
     sections[key] = formData.get(`section-${key}`) !== null;
   }
+  // Opt-in attendee discovery (0023) rides along on the same form.
+  const showAttendance = formData.get("show-attendance") !== null;
   try {
     await ctx.db
       .insert(t.userPrefs)
-      .values({ userId: ctx.userId, profileSections: sections })
+      .values({ userId: ctx.userId, profileSections: sections, showAttendance })
       .onConflictDoUpdate({
         target: t.userPrefs.userId,
-        set: { profileSections: sections, updatedAt: new Date() },
+        set: {
+          profileSections: sections,
+          showAttendance,
+          updatedAt: new Date(),
+        },
       });
   } catch {
-    // profile_sections not migrated yet (0022)
+    // show_attendance not migrated yet (0023) — save sections alone.
+    try {
+      await ctx.db
+        .insert(t.userPrefs)
+        .values({ userId: ctx.userId, profileSections: sections })
+        .onConflictDoUpdate({
+          target: t.userPrefs.userId,
+          set: { profileSections: sections, updatedAt: new Date() },
+        });
+    } catch {
+      // profile_sections not migrated yet (0022)
+    }
   }
   revalidatePath(`/u/${ctx.userId}`);
+}
+
+const DIGEST_VALUES = new Set(["off", "daily", "weekly"]);
+
+/** Email digest cadence (0023): off (default) | daily | weekly. */
+export async function setDigestAction(formData: FormData) {
+  const ctx = await requireUserDb();
+  if (!ctx) return;
+  const digest = String(formData.get("digest") ?? "off");
+  if (!DIGEST_VALUES.has(digest)) return;
+  try {
+    await ctx.db
+      .insert(t.userPrefs)
+      .values({ userId: ctx.userId, digest })
+      .onConflictDoUpdate({
+        target: t.userPrefs.userId,
+        set: { digest, updatedAt: new Date() },
+      });
+  } catch {
+    // digest not migrated yet (0023)
+  }
+  revalidatePath("/activity");
 }
 
 const FLAG_ENTITIES = new Set([

@@ -338,7 +338,28 @@ async function loadUserArchive(userId: string): Promise<ArchiveData> {
       "photos",
     ),
     safeRows(
-      db.select().from(t.collections).where(eq(t.collections.userId, userId)),
+      // Fallback keeps collections visible while 0023 (created_at) lags.
+      (async () => {
+        try {
+          return await db
+            .select()
+            .from(t.collections)
+            .where(eq(t.collections.userId, userId));
+        } catch {
+          const legacy = await db
+            .select({
+              id: t.collections.id,
+              userId: t.collections.userId,
+              name: t.collections.name,
+              description: t.collections.description,
+              itemCount: t.collections.itemCount,
+              gradient: t.collections.gradient,
+            })
+            .from(t.collections)
+            .where(eq(t.collections.userId, userId));
+          return legacy.map((row) => ({ ...row, createdAt: null }));
+        }
+      })(),
       "collections",
     ),
   ]);

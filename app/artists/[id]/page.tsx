@@ -20,6 +20,9 @@ import { JsonLd } from "@/components/json-ld";
 import { PublicArtistView } from "@/components/public-artist-view";
 import { getPublicArtist } from "@/lib/public";
 import { breadcrumbJsonLd, musicGroupJsonLd, routeMetadata } from "@/lib/seo";
+import { FollowButton } from "@/components/follow-button";
+import { viewerFollows } from "@/lib/viewer-follows";
+import { currentUserId } from "@/auth";
 
 export async function generateMetadata({
   params,
@@ -117,9 +120,17 @@ export default async function ArtistDetailPage({
           </div>
         </GradientArt>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {artist.name}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {artist.name}
+            </h1>
+            <FollowButton
+              entity="artist"
+              entityId={artist.id}
+              following={await viewerFollows("artist", artist.id)}
+              signedIn={Boolean(await currentUserId())}
+            />
+          </div>
           {artist.hometown ? (
             <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
               <MapPin className="h-3.5 w-3.5" />

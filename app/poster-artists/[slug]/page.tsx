@@ -5,6 +5,9 @@ import { ChevronLeft, Globe } from "lucide-react";
 import { getPosterArtistBySlug } from "@/lib/public";
 import { displayHost, formatShortDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
+import { FollowButton } from "@/components/follow-button";
+import { viewerFollows } from "@/lib/viewer-follows";
+import { currentUserId } from "@/auth";
 import { JsonLd } from "@/components/json-ld";
 import {
   breadcrumbJsonLd,
@@ -69,17 +72,25 @@ export default async function PosterArtistPage({
         title={artist.name}
         subtitle={`Poster artist · ${artist.works.length} print${artist.works.length === 1 ? "" : "s"}${artist.years ? ` · ${artist.years}` : ""}`}
         actions={
-          artist.website ? (
-            <a
-              href={artist.website}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
-            >
-              <Globe className="h-4 w-4 text-primary" />
-              {displayHost(artist.website)}
-            </a>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <FollowButton
+              entity="poster_artist"
+              entityId={slug}
+              following={await viewerFollows("poster_artist", slug)}
+              signedIn={Boolean(await currentUserId())}
+            />
+            {artist.website ? (
+              <a
+                href={artist.website}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
+              >
+                <Globe className="h-4 w-4 text-primary" />
+                {displayHost(artist.website)}
+              </a>
+            ) : null}
+          </div>
         }
       />
 

@@ -352,8 +352,27 @@ export const userPrefs = pgTable("user_pref", {
   /** Per-section profile visibility (drizzle/0022): keys wall, timeline,
    * stats, performers, contributions → boolean. null = all visible. */
   profileSections: jsonb("profile_sections").$type<Record<string, boolean>>(),
+  /** Opt-in "who was there" discovery on show pages (drizzle/0023). */
+  showAttendance: boolean("show_attendance"),
+  /** Email digest cadence: off | daily | weekly (drizzle/0023). */
+  digest: text("digest"),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow(),
 });
+
+/** Follows (drizzle/0023): performers, poster artists (slug), venues,
+ * and other collectors. entity: artist | poster_artist | venue | user. */
+export const follows = pgTable(
+  "follow",
+  {
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.entity, t.entityId] })],
+);
 
 /** Collector-to-collector blocks (drizzle/0020): hides Trading Post
  * listings and interest in both directions. */
@@ -625,6 +644,8 @@ export const collections = pgTable("collection", {
   description: text("description").notNull().default(""),
   itemCount: integer("item_count").notNull().default(0),
   gradient: text("gradient").notNull().default("midnight"),
+  /** drizzle/0023 — activity-feed recency (nullable in TS for lag). */
+  createdAt: timestamp("created_at", { mode: "date" }),
 });
 
 /** Posters grouped into a user's custom collection (binder/wishlist). */
