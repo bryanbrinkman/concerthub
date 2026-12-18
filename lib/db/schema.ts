@@ -167,6 +167,11 @@ export const shows = pgTable(
     createdBy: text("created_by"),
     createdAt: timestamp("created_at", { mode: "string", withTimezone: true }),
     updatedAt: timestamp("updated_at", { mode: "string", withTimezone: true }),
+    /* Poster availability (drizzle/0024): unknown | confirmed |
+       none_known | confirmed_none. Definitive claims carry evidence. */
+    posterStatus: text("poster_status"),
+    posterStatusEvidence: text("poster_status_evidence"),
+    posterStatusBy: text("poster_status_by"),
   },
   (t) => [uniqueIndex("show_setlist_fm_idx").on(t.setlistFmId)],
 );
@@ -478,7 +483,24 @@ export const posterArtists = pgTable("poster_artist", {
   slug: text("slug").primaryKey(),
   name: text("name").notNull(),
   website: text("website"),
+  /** Verified owner account (drizzle/0024) — set on claim approval. */
+  claimedBy: text("claimed_by"),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+});
+
+/** Poster-artist page claims (drizzle/0024): identity review before
+ * verified_poster_artist is granted. status: open|approved|rejected. */
+export const artistClaims = pgTable("artist_claim", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  slug: text("slug").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  evidence: text("evidence").notNull(),
+  status: text("status").notNull().default("open"),
+  resolution: text("resolution"),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  resolvedAt: timestamp("resolved_at", { mode: "date" }),
 });
 
 export const mediaLinks = pgTable("media_link", {

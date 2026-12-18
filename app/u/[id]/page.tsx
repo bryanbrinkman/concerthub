@@ -9,7 +9,9 @@ import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { getProfileData } from "@/lib/profile";
 import { formatShortDate, parsePosterSizeIn } from "@/lib/utils";
+import { badgesOf } from "@/lib/badges";
 import { setProfileSectionsAction } from "@/app/manage-actions";
+import { BadgePin } from "@/components/badge-pin";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
 import { Button } from "@/components/ui/button";
@@ -113,23 +115,12 @@ export default async function ProfilePage({
   const profile = await getProfileData(db, user.id);
   const { stats, timeline, favoritePerformers, contributions } = profile;
 
-  // Founding Collector badge (persisted first, derived fallback).
-  let hasBadge = false;
-  try {
-    const [badge] = await db
-      .select({ badge: t.userBadges.badge })
-      .from(t.userBadges)
-      .where(
-        and(
-          eq(t.userBadges.userId, user.id),
-          eq(t.userBadges.badge, "founding_collector"),
-        ),
-      );
-    hasBadge = Boolean(badge);
-  } catch {
-    /* user_badge not migrated yet */
-  }
-  const isFoundingCollector = hasBadge || stats.posters >= 10;
+  // Persisted badges only — Founding Collector is administrator-assigned
+  // and Verified Poster Artist is identity-reviewed, so nothing here is
+  // ever derived or implied.
+  const badges = await badgesOf(db, user.id);
+  const isFoundingCollector = badges.includes("founding_collector");
+  const isVerifiedArtist = badges.includes("verified_poster_artist");
 
   // Wall: saved layout + style, or auto-arranged from artwork.
   let wallLayout: WallSlot[] | undefined;
@@ -196,6 +187,12 @@ export default async function ProfilePage({
               Founding Collector
             </span>
           ) : null}
+          {isVerifiedArtist ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-400">
+              <Award className="h-3.5 w-3.5" />
+              Verified Poster Artist
+            </span>
+          ) : null}
           {!isOwner ? (
             <FollowButton
               entity="user"
@@ -212,6 +209,13 @@ export default async function ProfilePage({
             ? ` · ${stats.span.first}–${stats.span.last} (${stats.span.last - stats.span.first + 1} years of live music)`
             : ""}
         </p>
+        {badges.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {badges.map((badge) => (
+              <BadgePin key={badge} badge={badge} size="sm" />
+            ))}
+          </div>
+        ) : null}
         <nav
           aria-label="Profile sections"
           className="mt-4 flex flex-wrap gap-1.5 text-xs"

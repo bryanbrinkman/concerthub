@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, Frame, Plus } from "lucide-react";
+import { Frame, Plus } from "lucide-react";
 
 import {
   findArtist,
@@ -8,10 +8,11 @@ import {
   getArchive,
   posterState,
 } from "@/lib/archive";
+import { syncEarnedBadges } from "@/lib/badges";
 import { getDb } from "@/lib/db";
-import * as t from "@/lib/db/schema";
 import { enrichPosters } from "@/lib/expressobeans";
 import { formatShortDate, formatUsd, parseUsdToCents } from "@/lib/utils";
+import { BadgePin } from "@/components/badge-pin";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { PosterRack, type RackPoster } from "@/components/poster-rack";
@@ -136,26 +137,16 @@ export default async function MyPostersPage({
     0,
   );
 
-  const FOUNDING_GOAL = 10;
-  const isFoundingCollector = owned.length >= FOUNDING_GOAL;
   const showStats =
     !archive.demo && !stateFilter && !missing && archive.posters.length > 0;
 
-  // Persist the Founding Collector badge the moment the goal is reached —
-  // permanent even if the collection later shrinks. Idempotent + guarded
-  // (no-op until migration 0014 runs).
-  if (isFoundingCollector && archive.userId) {
+  // Sync milestone badges from the real collection (idempotent inserts;
+  // Founding Collector and Verified Poster Artist are reviewed by humans
+  // and never auto-awarded here).
+  let badges: string[] = [];
+  if (archive.userId) {
     const db = getDb();
-    if (db) {
-      try {
-        await db
-          .insert(t.userBadges)
-          .values({ userId: archive.userId, badge: "founding_collector" })
-          .onConflictDoNothing();
-      } catch {
-        // user_badge not migrated yet
-      }
-    }
+    if (db) badges = await syncEarnedBadges(db, archive.userId);
   }
 
   // Flatten to serializable props for the client-side rack.
@@ -285,43 +276,14 @@ export default async function MyPostersPage({
             </p>
           ) : null}
 
-          {/* Founding Collections — permanent early-collector recognition */}
-          {isFoundingCollector ? (
-            <p className="flex items-center gap-2 text-sm">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-primary">
-                <Award className="h-3.5 w-3.5" />
-                Founding Collector
-              </span>
-              <span className="text-xs text-muted-foreground">
-                One of the first archives on Concert Collect.
-              </span>
-            </p>
-          ) : (
-            <div className="max-w-md rounded-lg border border-border bg-card px-4 py-3">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Award className="h-4 w-4 text-primary" />
-                  Founding Collections
-                </span>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {owned.length} of {FOUNDING_GOAL}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{
-                    width: `${Math.min(100, (owned.length / FOUNDING_GOAL) * 100)}%`,
-                  }}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                Add {FOUNDING_GOAL - owned.length} more poster
-                {FOUNDING_GOAL - owned.length === 1 ? "" : "s"} to become a
-                Founding Collector.
-              </p>
+          {/* Earned pins — real milestones only, no progress nagging */}
+          {badges.length > 0 ? (
+            <div className="flex flex-wrap items-start gap-3 pt-1">
+              {badges.map((badge) => (
+                <BadgePin key={badge} badge={badge} />
+              ))}
             </div>
-          )}
+          ) : null}
         </section>
       ) : null}
 

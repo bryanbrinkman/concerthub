@@ -55,6 +55,7 @@ import { MediaLinksCard } from "@/components/media-links-card";
 import { ShareButton } from "@/components/share-button";
 import { JsonLd } from "@/components/json-ld";
 import { PublicShowView } from "@/components/public-show-view";
+import { PosterStatusCard } from "@/components/poster-status-card";
 import { ReportFlag } from "@/components/report-flag";
 import { WhoWasThere } from "@/components/who-was-there";
 import { getPublicShow } from "@/lib/public";
@@ -144,6 +145,37 @@ export default async function ShowDetailPage({
       }
     }
     const signedIn = Boolean(archive.userId);
+    // Poster availability: derived from real prints when any exist;
+    // otherwise the community-recorded status (0024).
+    let communityPosters = 0;
+    let posterStatus: string | null = null;
+    let posterStatusEvidence: string | null = null;
+    if (pdb) {
+      try {
+        const [row] = await pdb
+          .select({ n: sql<number>`count(*)` })
+          .from(t.posters)
+          .where(eq(t.posters.showId, publicShow.id));
+        communityPosters = Number(row?.n ?? 0);
+      } catch {
+        /* ignore */
+      }
+      if (communityPosters === 0) {
+        try {
+          const [row] = await pdb
+            .select({
+              posterStatus: t.shows.posterStatus,
+              posterStatusEvidence: t.shows.posterStatusEvidence,
+            })
+            .from(t.shows)
+            .where(eq(t.shows.id, publicShow.id));
+          posterStatus = row?.posterStatus ?? null;
+          posterStatusEvidence = row?.posterStatusEvidence ?? null;
+        } catch {
+          /* poster_status not migrated yet (0024) */
+        }
+      }
+    }
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
@@ -166,6 +198,14 @@ export default async function ShowDetailPage({
           )}
         </div>
         <PublicShowView show={publicShow} setlist={publicSetlist} />
+        {communityPosters === 0 ? (
+          <PosterStatusCard
+            showId={publicShow.id}
+            status={posterStatus}
+            evidence={posterStatusEvidence}
+            signedIn={signedIn}
+          />
+        ) : null}
         <WhoWasThere showId={publicShow.id} viewerId={archive.userId} />
       </div>
     );
@@ -189,6 +229,41 @@ export default async function ShowDetailPage({
     resolveSetlist(show, artist?.name, seededSetlist),
     enrichPoster(showPosters[0]),
   ]);
+
+  // Poster availability (0024) — the card renders only when no print is
+  // cataloged for this show by ANYONE (yours or the community's).
+  let communityPosters = showPosters.length;
+  let posterStatus: string | null = null;
+  let posterStatusEvidence: string | null = null;
+  if (!archive.demo && communityPosters === 0) {
+    const sdb = getDb();
+    if (sdb) {
+      try {
+        const [row] = await sdb
+          .select({ n: sql<number>`count(*)` })
+          .from(t.posters)
+          .where(eq(t.posters.showId, show.id));
+        communityPosters = Number(row?.n ?? 0);
+      } catch {
+        /* ignore */
+      }
+      if (communityPosters === 0) {
+        try {
+          const [row] = await sdb
+            .select({
+              posterStatus: t.shows.posterStatus,
+              posterStatusEvidence: t.shows.posterStatusEvidence,
+            })
+            .from(t.shows)
+            .where(eq(t.shows.id, show.id));
+          posterStatus = row?.posterStatus ?? null;
+          posterStatusEvidence = row?.posterStatusEvidence ?? null;
+        } catch {
+          /* poster_status not migrated yet (0024) */
+        }
+      }
+    }
+  }
 
   const canEdit = !archive.demo;
   const collectionOptions = canEdit
@@ -569,6 +644,14 @@ export default async function ShowDetailPage({
             {memoryPanel}
           </div>
           <MediaLinksCard links={links} />
+          {!archive.demo && communityPosters === 0 ? (
+            <PosterStatusCard
+              showId={show.id}
+              status={posterStatus}
+              evidence={posterStatusEvidence}
+              signedIn={canEdit}
+            />
+          ) : null}
           <WhoWasThere showId={show.id} viewerId={archive.userId} />
           <ReportFlag entity="show" entityId={show.id} signedIn={canEdit} />
         </aside>

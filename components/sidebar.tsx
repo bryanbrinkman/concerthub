@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   CalendarDays,
   ChevronRight,
+  ClipboardList,
   Compass,
   Download,
   Frame,
@@ -70,6 +71,7 @@ const MORE_NAV: NavItem[] = [
   { label: "Performers", href: "/artists", icon: Users },
   { label: "Venues", href: "/venues", icon: MapPin },
   { label: "Trading Post", href: "/trading", icon: ArrowLeftRight },
+  { label: "Contribute", href: "/contribute", icon: ClipboardList },
   { label: "Import", href: "/import", icon: Download },
 ];
 

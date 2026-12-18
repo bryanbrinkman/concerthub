@@ -482,6 +482,8 @@ export interface PosterArtistDetail {
   works: PosterArtistWork[];
   years: string;
   website?: string;
+  /** Verified owner account (claim approved by an admin) — drizzle/0024. */
+  claimedBy?: string;
 }
 
 /** The recorded website for a poster artist (by designer name), if any.
@@ -553,7 +555,18 @@ export async function getPosterArtistBySlug(
           ? String(yearsList[0])
           : `${Math.min(...yearsList)}–${Math.max(...yearsList)}`;
     const website = await getPosterArtistWebsite(name);
-    return { slug, name, works, years, website };
+    // Verified ownership — guarded separately (claimed_by is 0024).
+    let claimedBy: string | undefined;
+    try {
+      const [row] = await db
+        .select({ claimedBy: t.posterArtists.claimedBy })
+        .from(t.posterArtists)
+        .where(eq(t.posterArtists.slug, slug));
+      claimedBy = row?.claimedBy ?? undefined;
+    } catch {
+      /* claimed_by not migrated yet (0024) */
+    }
+    return { slug, name, works, years, website, claimedBy };
   } catch (error) {
     console.warn("[public] poster-artist detail failed:", error);
     return null;

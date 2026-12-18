@@ -7,7 +7,11 @@ import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { isAdmin, adminEnabled } from "@/lib/admin";
 import { formatShortDate } from "@/lib/utils";
-import { adminLoginAction, adminLogoutAction } from "./actions";
+import {
+  adminLoginAction,
+  adminLogoutAction,
+  adminSetBadgeAction,
+} from "./actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -202,6 +206,20 @@ export default async function AdminPage({
       console.warn("[admin] query failed:", error);
     }
   }
+  // Founding Collector is administrator-assigned — this is where it's
+  // granted (or taken back), one account at a time.
+  const founding = new Set<string>();
+  if (db) {
+    try {
+      const rows = await db
+        .select({ userId: t.userBadges.userId })
+        .from(t.userBadges)
+        .where(eq(t.userBadges.badge, "founding_collector"));
+      for (const row of rows) founding.add(row.userId);
+    } catch {
+      // user_badge not migrated yet
+    }
+  }
 
   if (!data) {
     return (
@@ -294,6 +312,7 @@ export default async function AdminPage({
                   <th className="px-3 py-2 text-right font-medium">Ephemera</th>
                   <th className="px-3 py-2 text-right font-medium">Memories</th>
                   <th className="px-3 py-2 font-medium">First / last activity</th>
+                  <th className="px-3 py-2 font-medium">Founding</th>
                 </tr>
               </thead>
               <tbody>
@@ -317,6 +336,23 @@ export default async function AdminPage({
                         ? `${formatShortDate(row.firstActivity.toISOString().slice(0, 10))} → ${row.lastActivity ? formatShortDate(row.lastActivity.toISOString().slice(0, 10)) : ""}`
                         : "No activity yet"}
                     </td>
+                    <td className="px-3 py-2">
+                      <form action={adminSetBadgeAction}>
+                        <input type="hidden" name="userId" value={row.id} />
+                        <input
+                          type="hidden"
+                          name="grant"
+                          value={founding.has(row.id) ? "0" : "1"}
+                        />
+                        <Button
+                          type="submit"
+                          variant={founding.has(row.id) ? "secondary" : "outline"}
+                          size="sm"
+                        >
+                          {founding.has(row.id) ? "Revoke" : "Award"}
+                        </Button>
+                      </form>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -326,8 +362,29 @@ export default async function AdminPage({
         <p className="mt-2 text-xs text-muted-foreground">
           “First activity” is each account's earliest tracked show (the user
           table doesn't store signup timestamps). Accounts with zero counts
-          signed up but haven't added anything yet.
+          signed up but haven't added anything yet. “Founding” awards or
+          revokes the administrator-assigned Founding Collector badge.
         </p>
+        {viewerId ? (
+          <form
+            action={adminSetBadgeAction}
+            className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+          >
+            <input type="hidden" name="userId" value={viewerId} />
+            <input
+              type="hidden"
+              name="grant"
+              value={founding.has(viewerId) ? "0" : "1"}
+            />
+            <span>
+              Your own account is {founding.has(viewerId) ? "" : "not "}a
+              Founding Collector.
+            </span>
+            <Button type="submit" variant="outline" size="sm">
+              {founding.has(viewerId) ? "Revoke" : "Award"}
+            </Button>
+          </form>
+        ) : null}
       </section>
 
       <section>

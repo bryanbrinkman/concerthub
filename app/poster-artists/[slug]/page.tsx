@@ -1,12 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Globe } from "lucide-react";
+import { and, eq } from "drizzle-orm";
+import { BadgeCheck, ChevronLeft, Globe } from "lucide-react";
 
 import { getPosterArtistBySlug } from "@/lib/public";
+import { getDb, type Db } from "@/lib/db";
+import * as t from "@/lib/db/schema";
 import { displayHost, formatShortDate } from "@/lib/utils";
+import {
+  submitArtistClaimAction,
+  updateArtistWebsiteAction,
+} from "@/app/poster-artists/actions";
 import { PageHeader } from "@/components/page-header";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
+import { Button } from "@/components/ui/button";
+import { Field, inputClass } from "@/components/form-controls";
 import { currentUserId } from "@/auth";
 import { JsonLd } from "@/components/json-ld";
 import {
@@ -35,14 +44,44 @@ export async function generateMetadata({
 /** A poster artist's full body of work in the archive. */
 export default async function PosterArtistPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ claim?: string }>;
 }) {
   const { slug } = await params;
+  const { claim } = await searchParams;
   const artist = await getPosterArtistBySlug(slug);
   if (!artist) notFound();
 
   const path = `/poster-artists/${slug}`;
+  const viewerId = await currentUserId();
+  const isVerifiedOwner = Boolean(
+    viewerId && artist.claimedBy && artist.claimedBy === viewerId,
+  );
+
+  // Does the signed-in viewer already have an open claim on this page?
+  let hasOpenClaim = false;
+  if (viewerId && !artist.claimedBy) {
+    const db = getDb() as Db | null;
+    if (db) {
+      try {
+        const [open] = await db
+          .select({ id: t.artistClaims.id })
+          .from(t.artistClaims)
+          .where(
+            and(
+              eq(t.artistClaims.slug, slug),
+              eq(t.artistClaims.userId, viewerId),
+              eq(t.artistClaims.status, "open"),
+            ),
+          );
+        hasOpenClaim = Boolean(open);
+      } catch {
+        /* artist_claim not migrated yet (0024) */
+      }
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -73,11 +112,21 @@ export default async function PosterArtistPage({
         subtitle={`Poster artist · ${artist.works.length} print${artist.works.length === 1 ? "" : "s"}${artist.years ? ` · ${artist.years}` : ""}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {artist.claimedBy ? (
+              <Link
+                href={`/u/${artist.claimedBy}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-400 transition-colors hover:border-emerald-400/60"
+                title="This page is managed by the identity-verified artist."
+              >
+                <BadgeCheck className="h-3.5 w-3.5" />
+                Verified artist
+              </Link>
+            ) : null}
             <FollowButton
               entity="poster_artist"
               entityId={slug}
               following={await viewerFollows("poster_artist", slug)}
-              signedIn={Boolean(await currentUserId())}
+              signedIn={Boolean(viewerId)}
             />
             {artist.website ? (
               <a
@@ -93,6 +142,90 @@ export default async function PosterArtistPage({
           </div>
         }
       />
+
+      {/* Claim + verified-owner tools */}
+      {claim === "sent" ? (
+        <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+          Claim submitted — it goes through a human identity review before
+          anything changes on this page.
+        </p>
+      ) : claim === "evidence" ? (
+        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-300">
+          Please say a bit more — a sentence or two we can verify (your
+          website, portfolio, or socials showing this work).
+        </p>
+      ) : null}
+
+      {isVerifiedOwner ? (
+        <details className="rounded-xl border border-border bg-card px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            Manage your page
+          </summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-xs text-muted-foreground">
+              You&apos;re the verified artist for this page. Posterography
+              records stay community-editable and moderated like everything
+              else — flag anything wrong and it goes to review.
+            </p>
+            <form
+              action={updateArtistWebsiteAction.bind(null, slug)}
+              className="flex flex-wrap items-end gap-2"
+            >
+              <div className="min-w-56 flex-1">
+                <Field label="Your website">
+                  <input
+                    name="website"
+                    type="text"
+                    defaultValue={artist.website ?? ""}
+                    placeholder="https://…"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <Button type="submit" variant="outline" size="sm">
+                Save
+              </Button>
+            </form>
+          </div>
+        </details>
+      ) : viewerId && !artist.claimedBy ? (
+        hasOpenClaim ? (
+          <p className="text-xs text-muted-foreground">
+            Your claim on this page is awaiting identity review.
+          </p>
+        ) : (
+          <details className="rounded-xl border border-border bg-card px-4 py-3">
+            <summary className="cursor-pointer text-sm text-muted-foreground">
+              Are you {artist.name}? Claim this page
+            </summary>
+            <form
+              action={submitArtistClaimAction.bind(null, slug)}
+              className="mt-3 space-y-3"
+            >
+              <input type="hidden" name="artistName" value={artist.name} />
+              <Field label="How can we verify it's you?">
+                <textarea
+                  name="evidence"
+                  required
+                  minLength={20}
+                  rows={3}
+                  placeholder="Link your website, portfolio, or socials showing this work — or an email address at your studio domain we can write to."
+                  className={`${inputClass} h-auto py-2`}
+                />
+              </Field>
+              <div className="flex items-center gap-3">
+                <Button type="submit" variant="outline" size="sm">
+                  Submit for review
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Reviewed by a human — verification links this page to your
+                  account and adds the Verified Poster Artist badge.
+                </p>
+              </div>
+            </form>
+          </details>
+        )
+      ) : null}
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {artist.works.map((work) => (

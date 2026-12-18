@@ -120,6 +120,53 @@ export async function attendShowAction(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+const POSTER_STATUSES = new Set([
+  "unknown",
+  "confirmed",
+  "none_known",
+  "confirmed_none",
+]);
+
+/**
+ * Record whether a show HAD an official poster. "confirmed" is derived
+ * automatically once a poster is cataloged; the definitive negative
+ * ("confirmed_none") is a strong claim, so it requires evidence — a
+ * quotable source, not a hunch — and the setter is recorded.
+ */
+export async function setPosterStatusAction(formData: FormData) {
+  const showId = String(formData.get("showId") ?? "");
+  const status = String(formData.get("status") ?? "");
+  const evidence = String(formData.get("evidence") ?? "").trim();
+  const ctx = await requireUserDb();
+  if (!ctx || !showId || !POSTER_STATUSES.has(status)) return;
+  // Definitive claims carry evidence; "unknown"/"none_known" don't need it.
+  if (status === "confirmed_none" && evidence.length < 10) return;
+  try {
+    await ctx.db
+      .update(t.shows)
+      .set({
+        posterStatus: status,
+        posterStatusEvidence: evidence || null,
+        posterStatusBy: ctx.userId,
+      })
+      .where(eq(t.shows.id, showId));
+    try {
+      await ctx.db.insert(t.recordRevisions).values({
+        entity: "show",
+        entityId: showId,
+        editorId: ctx.userId,
+        change: { posterStatus: status, posterStatusEvidence: evidence || null },
+      });
+    } catch {
+      // record_revision not migrated yet (0018)
+    }
+  } catch {
+    // poster_status not migrated yet (0024)
+  }
+  revalidatePath(`/shows/${showId}`);
+  revalidatePath("/contribute");
+}
+
 /** Toggle grail priority on one of the viewer's WANT-state posters. */
 export async function setWantPriorityAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");

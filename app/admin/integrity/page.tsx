@@ -12,6 +12,7 @@ import {
   mergeShowsAction,
   mergeVenuesAction,
   removeJunkPerformerAction,
+  resolveArtistClaimAction,
   resolveFlagAction,
 } from "@/app/admin/actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,6 +74,39 @@ async function loadFlags(db: Db): Promise<FlagRow[] | null> {
   }
 }
 
+interface ClaimRow {
+  id: string;
+  slug: string;
+  evidence: string;
+  createdAt: Date | null;
+  claimantName: string | null;
+  claimantId: string;
+  artistName: string | null;
+}
+
+async function loadClaims(db: Db): Promise<ClaimRow[] | null> {
+  try {
+    return await db
+      .select({
+        id: t.artistClaims.id,
+        slug: t.artistClaims.slug,
+        evidence: t.artistClaims.evidence,
+        createdAt: t.artistClaims.createdAt,
+        claimantName: t.users.name,
+        claimantId: t.artistClaims.userId,
+        artistName: t.posterArtists.name,
+      })
+      .from(t.artistClaims)
+      .leftJoin(t.users, eq(t.artistClaims.userId, t.users.id))
+      .leftJoin(t.posterArtists, eq(t.artistClaims.slug, t.posterArtists.slug))
+      .where(eq(t.artistClaims.status, "open"))
+      .orderBy(desc(t.artistClaims.createdAt))
+      .limit(50);
+  } catch {
+    return null; // artist_claim not migrated yet (0024)
+  }
+}
+
 const entityHref = (entity: string, id: string): string | null =>
   entity === "show"
     ? `/shows/${id}`
@@ -112,6 +146,7 @@ export default async function IntegrityPage() {
     console.warn("[integrity] scan failed:", error);
   }
   const flags = await loadFlags(db as Db);
+  const claims = await loadClaims(db as Db);
 
   if (!report) {
     return (
@@ -213,6 +248,87 @@ export default async function IntegrityPage() {
                 </Card>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Artist page claims — identity review before verification */}
+      <section>
+        <h2 className="mb-3 text-base font-semibold">
+          Artist page claims {claims ? `(${claims.length})` : ""}
+        </h2>
+        {claims === null ? (
+          <p className="text-sm text-muted-foreground">
+            Run migration 0024 to enable artist page claims.
+          </p>
+        ) : claims.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
+            No open claims.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {claims.map((claim) => (
+              <Card key={claim.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div>
+                    <p className="text-sm">
+                      <Link
+                        href={`/u/${claim.claimantId}`}
+                        className="font-medium hover:text-primary"
+                      >
+                        {claim.claimantName ?? "Unnamed account"}
+                      </Link>{" "}
+                      claims{" "}
+                      <Link
+                        href={`/poster-artists/${claim.slug}`}
+                        className="font-medium hover:text-primary"
+                      >
+                        {claim.artistName ?? claim.slug}
+                      </Link>
+                      {claim.createdAt
+                        ? ` · ${formatShortDate(claim.createdAt.toISOString().slice(0, 10))}`
+                        : ""}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+                      {claim.evidence}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Verify identity off-platform (the artist&apos;s own site,
+                      socials, or email from a listed address) before
+                      approving — approval links the page to this account and
+                      grants the Verified Poster Artist badge.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <form
+                      action={resolveArtistClaimAction}
+                      className="flex items-center gap-2"
+                    >
+                      <input type="hidden" name="claimId" value={claim.id} />
+                      <input type="hidden" name="decision" value="approved" />
+                      <Button type="submit" variant="outline" size="sm">
+                        Approve &amp; verify
+                      </Button>
+                    </form>
+                    <form
+                      action={resolveArtistClaimAction}
+                      className="flex items-center gap-2"
+                    >
+                      <input type="hidden" name="claimId" value={claim.id} />
+                      <input type="hidden" name="decision" value="rejected" />
+                      <input
+                        name="resolution"
+                        placeholder="Reason (kept on record)"
+                        className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                      />
+                      <Button type="submit" variant="ghost" size="sm">
+                        Reject
+                      </Button>
+                    </form>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         )}
       </section>

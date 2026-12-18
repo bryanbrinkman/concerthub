@@ -245,6 +245,37 @@ analysis matches; per-field accept-all.
   unsubscribe, Vercel crons in vercel.json (needs CRON_SECRET env;
   email itself flagged on RESEND_API_KEY).
 
+### Phase 2.97 — Community contribution system  ✅ (shipped; migration 0024)
+- /contribute dashboard (under More in the nav): your own completable
+  records (missing credit / edition / image, deep-linked to the fix),
+  the "did this show have a poster?" research queue (follows-aware:
+  defaults to your performers + venues, toggle to everything),
+  archive-wide open work (honest counts: uncredited, un-editioned,
+  unverified, open reports, possible duplicates), and recently
+  completed metadata from the live activity derivation.
+- Poster availability per show (show.poster_status, 0024): unknown |
+  none_known | confirmed_none, recorded on show pages (card renders
+  only when NO poster is cataloged by anyone — a cataloged print IS
+  the confirmation). The definitive "confirmed none" REQUIRES cited
+  evidence (≥10 chars) and records who set it + a revision log entry.
+- Enamel-pin badge system (lib/badges.ts + BadgePin): 14 pins in the
+  site palette (pure CSS enamel look). AUTO pins sync idempotently
+  from real milestones/accepted contributions (first show/poster,
+  10/25/50 posters, 100/250 concerts, archivist, artist/venue
+  historian, metadata detective, variant collector) — insert-only,
+  never revoked, never volume-for-volume's-sake. REVIEWED pins are
+  excluded from auto-award: Founding Collector is ADMIN-ASSIGNED
+  (award/revoke per account on /admin; the old auto-award at 10
+  posters and the progress bar are REMOVED, profile fallback too) and
+  Verified Poster Artist requires identity review.
+- Artist profile claiming (artist_claim, 0024): signed-in collectors
+  claim a poster-artist page with written evidence (one open claim per
+  user+page; blocked once a page is verified); admin reviews on
+  /admin/integrity (approve → page linked via claimed_by + badge
+  granted; reject keeps the record + reason). Verified artists get a
+  chip on their page + can edit their website; posterography records
+  stay community-editable and moderated.
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,
