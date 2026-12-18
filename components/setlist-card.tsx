@@ -134,7 +134,9 @@ export function SetlistCard({
                 {set.name}:
               </p>
             ) : null}
-            <ol className={cn(full ? "space-y-1.5" : "space-y-1")}>
+            {/* list-none: numbering is rendered manually (continuous
+                across encores) — never also by the browser's ol markers. */}
+            <ol className={cn("list-none pl-0", full ? "space-y-1.5" : "space-y-1")}>
               {set.songs.map((song, songIndex) => {
                 songNumber += 1;
                 const key = `${set.name}-${songIndex}-${song.title}`;

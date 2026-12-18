@@ -31,6 +31,7 @@ import { JsonLd } from "@/components/json-ld";
 import { ReportFlag } from "@/components/report-flag";
 import { getPublicPoster } from "@/lib/public";
 import { givenSlug, posterPath, posterSlug } from "@/lib/paths";
+import { isGenericPosterTitle, posterDisplayTitle } from "@/lib/normalize";
 import { thumbUrl } from "@/lib/img";
 import {
   breadcrumbJsonLd,
@@ -293,18 +294,23 @@ export default async function PosterRecordPage({
             .limit(6);
         }
       }
-      samePosterArtist = await db
-        .select({
-          id: t.posters.id,
-          title: t.posters.title,
-          imageUrl: t.posters.imageUrl,
-          year: t.posters.year,
-        })
-        .from(t.posters)
-        .where(
-          and(eq(t.posters.designer, record.designer), ne(t.posters.id, record.id)),
-        )
-        .limit(6);
+      // "More by <designer>" only exists for a REAL credit: a missing
+      // or "Unknown" designer is absent data, not a shared identity,
+      // so it never groups unrelated posters together.
+      if (record.designer && record.designer.toLowerCase() !== "unknown") {
+        samePosterArtist = await db
+          .select({
+            id: t.posters.id,
+            title: t.posters.title,
+            imageUrl: t.posters.imageUrl,
+            year: t.posters.year,
+          })
+          .from(t.posters)
+          .where(
+            and(eq(t.posters.designer, record.designer), ne(t.posters.id, record.id)),
+          )
+          .limit(6);
+      }
     } catch (error) {
       console.warn("[poster record] related query failed:", error);
     }
@@ -480,6 +486,21 @@ export default async function PosterRecordPage({
   const edition = record.editions[0];
   const isTour = record.posterType === "tour";
   const isFestival = record.posterType === "festival";
+
+  // Headline: a generic stored title ("Untitled", "Poster") gives way
+  // to a title derived from VERIFIED context (performer, venue, tour,
+  // year). The user-entered title is preserved untouched and shown in
+  // the subtitle whenever the derived one leads.
+  const headline = isGenericPosterTitle(record.title)
+    ? posterDisplayTitle({
+        artistName: record.artistName,
+        tourName: record.tourName,
+        venueName: record.venueName,
+        city: record.venueCity,
+        year: record.year,
+        fallbackTitle: record.title,
+      })
+    : record.title;
   const typeLabel = isTour
     ? "Tour poster (multiple dates)"
     : isFestival
@@ -580,10 +601,12 @@ export default async function PosterRecordPage({
       </Link>
 
       <PageHeader
-        title={record.title}
+        title={headline}
         subtitle={`${
           isTour ? "Tour poster" : isFestival ? "Festival poster" : "Show poster"
-        } · art by ${record.designer}`}
+        }${record.designer && record.designer !== "Unknown" ? ` · art by ${record.designer}` : ""}${
+          headline !== record.title ? ` · cataloged as “${record.title}”` : ""
+        }`}
         actions={
           record.isOwner ? (
             <Button variant="outline" asChild>

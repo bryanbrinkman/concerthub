@@ -24,7 +24,7 @@ export default async function CollectionsPage() {
       <EmptyState
         icon={LogIn}
         title="Sign in to build collections"
-        description="Collections are personal groupings of your own archive — binders, wishlists, tour runs. Sign in or create an account from the sidebar first."
+        description="Collections are personal groupings of your own archive — binders, wantlists, tour runs. Sign in or create an account from the sidebar first."
       />
     );
   }
@@ -73,7 +73,7 @@ export default async function CollectionsPage() {
     <div>
       <PageHeader
         title="Collections"
-        subtitle="Curated groupings — binders, wishlists, and tour runs."
+        subtitle="Curated groupings — binders, wantlists, and tour runs."
         actions={<NewCollectionForm />}
       />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -97,7 +97,7 @@ export default async function CollectionsPage() {
         <EmptyState
           icon={Library}
           title="No collections yet"
-          description="Create a collection, then add posters to it from any poster record. Group your prints into binders, wishlists, or tour runs."
+          description="Create a collection, then add posters to it from any poster record. Group your prints into binders, wantlists, or tour runs."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

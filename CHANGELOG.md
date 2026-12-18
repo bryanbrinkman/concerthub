@@ -1,5 +1,48 @@
 # Changelog
 
+## 2026-12-18 — Production-readiness audit fixes (migration 0027)
+
+Targeted fixes for confirmed public-facing issues; no redesigns.
+
+- **Public collections showed zero posters** while the activity feed
+  claimed several: the feed trusted the stored (seeded, unmaintained)
+  `item_count` column. Counts now derive live from the
+  `collection_poster` join everywhere, and 0027 realigns the column.
+- **Merged-record redirects** (`record_redirect`, 0027): admin merges
+  of duplicate shows/venues/performers now retire the duplicate's URL
+  with a permanent redirect to the canonical record — posters,
+  artifacts, attendance, and setlist links all survive (merges already
+  re-pointed children; nothing merges without admin review). Duplicate
+  detection also now flags same-night/same-room pairs with SIMILAR
+  performer names ("Jeff Lynne's ELO" vs "ELO") as likely duplicates.
+- **Counting semantics**: profiles now distinguish concert events
+  attended, individual artist sets witnessed (bill-aware), unique
+  performers, and festival days; Rewind labels clarified to match.
+- **"You were there" leaks**: show heroes and show cards claimed
+  attendance to signed-out visitors (seeded demo-archive flags). All
+  attendance claims are now strictly gated on the authenticated
+  viewer's own records; decorative fake attendee avatars removed.
+- **"More by Unknown" removed**: a missing artist credit is absent
+  data, never a shared identity — no recommendations group on it.
+- **Generic poster titles** ("Untitled", "Poster") now display a title
+  derived from verified performer/venue/tour/year; the user-entered
+  title is preserved and shown alongside.
+- **Fabricated activity timestamps**: `ADD COLUMN created_at DEFAULT
+  now()` had stamped every pre-existing row with the migration time,
+  making the whole archive read as "added this week". 0027 nulls
+  timestamp clusters (>5 identical) that only backfills/bulk inserts
+  produce; weekly stats and the feed already skip unknown times.
+- **Anniversary dates** now use the site timezone (SITE_TIMEZONE,
+  default America/New_York) instead of UTC, so "on this day" no longer
+  flips a day early in US evenings.
+- Copy: setlists can never double-number (manual numbering with list
+  markers suppressed), trading uses one vocabulary (For Trade / For
+  Sale), "wishlist" → "wantlist", pluralization fixes.
+- **Signed-out smoke suite** (`npm run smoke`): boots the production
+  build with no database and asserts every public route plus the
+  regression invariants above; new unit tests cover display titles and
+  timezone boundaries.
+
 All notable changes to Concert Collect. Dates are deploy dates; every
 entry ships with idempotent, additive SQL in `drizzle/` (run them in
 order in the Neon SQL editor — the app degrades gracefully until each

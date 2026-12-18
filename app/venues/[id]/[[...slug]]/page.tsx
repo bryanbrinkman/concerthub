@@ -19,6 +19,8 @@ import { JsonLd } from "@/components/json-ld";
 import { PublicVenueView } from "@/components/public-venue-view";
 import { getPublicVenue } from "@/lib/public";
 import { givenSlug, venuePath, venueSlug } from "@/lib/paths";
+import { findRedirect } from "@/lib/redirects";
+import { getDb } from "@/lib/db";
 import { breadcrumbJsonLd, locationLine, routeMetadata, venueJsonLd } from "@/lib/seo";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
@@ -56,7 +58,12 @@ export default async function VenueDetailPage({
   const venue = findVenue(archive, id);
   if (!venue) {
     const publicVenue = await getPublicVenue(id);
-    if (!publicVenue) notFound();
+    if (!publicVenue) {
+      const rdb = getDb();
+      const target = rdb ? await findRedirect(rdb, "venue", id) : null;
+      if (target) permanentRedirect(`/venues/${target}`);
+      notFound();
+    }
     redirectToCanonical(publicVenue);
     return <PublicVenueView venue={publicVenue} />;
   }
@@ -205,6 +212,7 @@ export default async function VenueDetailPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {shows.map((show) => (
           <ShowCard
+            attendanceIsViewers={!archive.demo}
             title={showTitleFor(archive, show)}
             key={show.id}
             show={show}

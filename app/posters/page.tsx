@@ -314,7 +314,7 @@ export default async function PostersPage({
             </Link>
           ) : null}
           <span className="text-xs text-muted-foreground">
-            Page {current} of {pageCount} · {posters.length} prints
+            Page {current} of {pageCount} · {posters.length} print{posters.length === 1 ? "" : "s"}
           </span>
           {current < pageCount ? (
             <Link

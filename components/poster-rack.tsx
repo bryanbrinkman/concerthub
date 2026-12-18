@@ -311,7 +311,7 @@ export function PosterRack({
             {poster.owned ? (
               <Badge variant="success">In collection</Badge>
             ) : (
-              <Badge variant="outline">Wishlist</Badge>
+              <Badge variant="outline">Wantlist</Badge>
             )}
             {poster.editionSummary ? (
               <Badge variant="secondary">{poster.editionSummary}</Badge>

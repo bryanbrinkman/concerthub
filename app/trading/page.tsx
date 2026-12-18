@@ -29,8 +29,9 @@ export const dynamic = "force-dynamic";
  */
 
 const STATE_LABEL: Record<string, string> = {
-  trade: "Available for trade",
-  sell: "Open to offers",
+  // Same terms as StateBadge everywhere else — one vocabulary site-wide.
+  trade: "For Trade",
+  sell: "For Sale",
 };
 
 export default async function TradingPage() {
@@ -130,7 +131,7 @@ export default async function TradingPage() {
     <div className="space-y-8">
       <PageHeader
         title="Trading Post"
-        subtitle="Collector matching, not a marketplace: mark a print For Trade or Open to Offers, raise a hand on one you want, and work out the rest collector-to-collector. No payments here, and your contact details are never shared."
+        subtitle="Collector matching, not a marketplace: mark a print For Trade or For Sale, raise a hand on one you want, and work out the rest collector-to-collector. No payments here, and your contact details are never shared."
       />
 
       {viewerId && (matches.youWant.length > 0 || matches.theyWant.length > 0) ? (

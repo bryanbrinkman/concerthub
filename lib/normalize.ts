@@ -108,6 +108,18 @@ export function classifyPerformerName(raw: string): PerformerVerdict {
  * "Pearl Jam — Benaroya Hall, Seattle 2003" / "Phish — Summer Tour 1999"
  * / bare stored title as the last resort.
  */
+/** A stored poster title that carries no identifying information —
+ * placeholder words, bare "poster"/"print", or empty. Used to decide
+ * when the derived display title should lead; the user-entered title
+ * is always preserved and shown alongside. */
+export function isGenericPosterTitle(title: string | null | undefined): boolean {
+  const clean = (title ?? "").trim().toLowerCase();
+  if (clean.length < 3) return true;
+  return /^(untitled|poster|print|show poster|gig poster|concert poster|tour poster|festival poster|unknown|n\/?a)$/.test(
+    clean,
+  );
+}
+
 export function posterDisplayTitle(parts: {
   artistName?: string;
   eventName?: string;

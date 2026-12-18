@@ -12,6 +12,7 @@ import { and, desc, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { posterArtistSlug } from "@/lib/utils";
+import { siteToday } from "@/lib/dates";
 
 export interface HomePoster {
   id: string;
@@ -352,8 +353,7 @@ async function loadContributions(
 /** Shows that happened on today's month-day in past years. */
 async function loadOnThisDay(db: Db): Promise<Array<HomeShow & { yearsAgo: number }>> {
   try {
-    const now = new Date();
-    const monthDay = `${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+    const { monthDay } = siteToday();
     const rows = await db
       .select({
         id: t.shows.id,

@@ -14,6 +14,7 @@ import * as t from "@/lib/db/schema";
 import { filterFollowed, getCommunityActivity } from "@/lib/activity";
 import { followsOf } from "@/lib/follows";
 import { findTradeMatches } from "@/lib/trading";
+import { siteToday } from "@/lib/dates";
 
 const BASE = "https://concertcollect.com";
 
@@ -55,8 +56,8 @@ export async function buildDigest(
   let items = 0;
 
   // On this day.
-  const monthDay = new Date().toISOString().slice(5, 10);
-  const thisYear = new Date().toISOString().slice(0, 4);
+  const { monthDay, year } = siteToday();
+  const thisYear = String(year);
   const attended = await db
     .select({ id: t.shows.id, date: t.shows.date, name: t.shows.name, artistName: t.artists.name })
     .from(t.userShows)

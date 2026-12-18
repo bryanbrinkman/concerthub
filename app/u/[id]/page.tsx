@@ -164,14 +164,23 @@ export default async function ProfilePage({
   const name = user.name ?? "A collector";
   const maxYearly = Math.max(1, ...stats.yearly.map((y) => y.count));
 
+  // Counting semantics are deliberate and consistent site-wide:
+  // events (one per night, bills grouped) vs performances (one per act
+  // witnessed) vs unique performers (deduped) vs festival days.
   const statTiles: Array<[string, string]> = [
-    [String(stats.concerts), "concerts attended"],
-    [String(stats.uniquePerformers), "performers seen"],
+    [String(stats.concerts), "concert events attended"],
+    [String(stats.performances), "artist sets witnessed"],
+    [String(stats.uniquePerformers), "unique performers seen"],
     [String(stats.uniqueVenues), "venues visited"],
     [String(stats.uniqueCities), "cities"],
     [String(stats.posters), "posters collected"],
-    [String(stats.posterArtists), "poster artists collected"],
   ];
+  if (stats.festivalDays > 0) {
+    statTiles.splice(1, 0, [String(stats.festivalDays), "festival days"]);
+  }
+  if (stats.posterArtists > 0) {
+    statTiles.push([String(stats.posterArtists), "poster artists collected"]);
+  }
 
   return (
     <div className="space-y-10">
@@ -330,7 +339,7 @@ export default async function ProfilePage({
                 >
                   {stats.mostSeenPerformer.name}
                 </Link>{" "}
-                ({stats.mostSeenPerformer.count} shows)
+                ({stats.mostSeenPerformer.count} show{stats.mostSeenPerformer.count === 1 ? "" : "s"})
               </p>
             ) : null}
             {stats.mostVisitedVenue && stats.mostVisitedVenue.count > 1 ? (
@@ -342,7 +351,7 @@ export default async function ProfilePage({
                 >
                   {stats.mostVisitedVenue.name}
                 </Link>{" "}
-                ({stats.mostVisitedVenue.count} shows)
+                ({stats.mostVisitedVenue.count} show{stats.mostVisitedVenue.count === 1 ? "" : "s"})
               </p>
             ) : null}
           </div>

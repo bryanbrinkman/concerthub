@@ -20,6 +20,8 @@ import { JsonLd } from "@/components/json-ld";
 import { PublicArtistView } from "@/components/public-artist-view";
 import { getPublicArtist } from "@/lib/public";
 import { artistPath, artistSlug, givenSlug, posterPath } from "@/lib/paths";
+import { findRedirect } from "@/lib/redirects";
+import { getDb } from "@/lib/db";
 import { breadcrumbJsonLd, musicGroupJsonLd, routeMetadata } from "@/lib/seo";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
@@ -57,7 +59,12 @@ export default async function ArtistDetailPage({
   const artist = findArtist(archive, id);
   if (!artist) {
     const publicArtist = await getPublicArtist(id);
-    if (!publicArtist) notFound();
+    if (!publicArtist) {
+      const rdb = getDb();
+      const target = rdb ? await findRedirect(rdb, "artist", id) : null;
+      if (target) permanentRedirect(`/artists/${target}`);
+      notFound();
+    }
     redirectToCanonical(publicArtist.name);
     return <PublicArtistView artist={publicArtist} />;
   }
@@ -288,6 +295,7 @@ export default async function ArtistDetailPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {shows.map((show) => (
           <ShowCard
+            attendanceIsViewers={!archive.demo}
             title={showTitleFor(archive, show)}
             key={show.id}
             show={show}

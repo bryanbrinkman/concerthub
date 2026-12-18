@@ -18,6 +18,7 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { normalizeVenueName } from "@/lib/normalize";
+import { recordMergeRedirect } from "@/lib/redirects";
 
 /** Best-effort update for tables/columns that may lag migrations. */
 async function tryRun(step: () => Promise<unknown>): Promise<void> {
@@ -159,6 +160,7 @@ export async function mergeShows(
       change: { merged_from: dropId },
     }),
   );
+  await recordMergeRedirect(db, "show", keepId, dropId);
   await db.delete(t.shows).where(eq(t.shows.id, dropId));
 }
 
@@ -213,6 +215,7 @@ export async function mergeVenues(
     await db.update(t.venues).set(fill).where(eq(t.venues.id, keepId));
   }
 
+  await recordMergeRedirect(db, "venue", keepId, dropId);
   await db.delete(t.venues).where(eq(t.venues.id, dropId));
 }
 
@@ -285,5 +288,6 @@ export async function mergeArtists(
       );
   }
 
+  await recordMergeRedirect(db, "artist", keepId, dropId);
   await db.delete(t.artists).where(eq(t.artists.id, dropId));
 }

@@ -16,6 +16,7 @@ import {
   normalizeVenueName,
   type PerformerVerdict,
 } from "@/lib/normalize";
+import { similarity } from "@/lib/search";
 
 export interface DupShowEntry {
   id: string;
@@ -111,13 +112,26 @@ export async function findIntegrityIssues(db: Db): Promise<IntegrityReport> {
     const normArtists = group.map((s) =>
       normalizeArtistName(artistName.get(s.artistId) ?? ""),
     );
+    // Same night + same room + SIMILAR performer names ("Jeff Lynne's
+    // ELO" vs "ELO") is a likely duplicate too, not just exact-name
+    // matches. Trigram similarity, conservative threshold — this only
+    // raises review confidence; nothing ever merges automatically.
+    const similarArtists = normArtists.some((a, i) =>
+      normArtists.some(
+        (b, j) =>
+          i < j &&
+          (a === b ||
+            a.includes(b) ||
+            b.includes(a) ||
+            similarity(a, b) >= 0.55),
+      ),
+    );
     const venueIds = new Set(group.map((s) => s.venueId));
-    const kind: DupShowGroup["kind"] =
-      new Set(normArtists).size < group.length
-        ? "likely_duplicate"
-        : venueIds.size > 1
-          ? "venue_variants"
-          : "same_venue_date";
+    const kind: DupShowGroup["kind"] = similarArtists
+      ? "likely_duplicate"
+      : venueIds.size > 1
+        ? "venue_variants"
+        : "same_venue_date";
     dupShows.push({
       kind,
       shows: group.map((s) => ({

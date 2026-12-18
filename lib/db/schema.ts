@@ -517,6 +517,20 @@ export const posterArtists = pgTable("poster_artist", {
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 });
 
+/** Permanent redirects for merged records (drizzle/0027): when an
+ * admin merges duplicates, the retired id 308-redirects here. entity:
+ * show | venue | artist. */
+export const recordRedirects = pgTable(
+  "record_redirect",
+  {
+    entity: text("entity").notNull(),
+    oldId: text("old_id").notNull(),
+    newId: text("new_id").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.entity, t.oldId] })],
+);
+
 /** Poster-artist page claims (drizzle/0024): identity review before
  * verified_poster_artist is granted. status: open|approved|rejected. */
 export const artistClaims = pgTable("artist_claim", {

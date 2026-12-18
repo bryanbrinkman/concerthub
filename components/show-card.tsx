@@ -19,6 +19,10 @@ interface ShowCardProps {
   /** Event display title (co-headliners, festivals) — defaults to the
    * artist's name. Compute with showTitleFor(archive, show). */
   title?: string;
+  /** False when the archive is the DEMO sample (signed-out viewers):
+   * "I was there" is strictly a statement about the signed-in viewer
+   * and must never render from seeded attendance. */
+  attendanceIsViewers?: boolean;
 }
 
 /** Poster-forward card linking to a show detail page. */
@@ -30,6 +34,7 @@ export function ShowCard({
   posterImage,
   ticketDetail,
   title,
+  attendanceIsViewers = true,
 }: ShowCardProps) {
   const stub = parseTicketStub(ticketDetail);
   const heading = title ?? artist?.name ?? "Unknown artist";
@@ -94,7 +99,7 @@ export function ShowCard({
           {formatShortDate(show.date)}
         </p>
         <div className="flex flex-wrap gap-1.5 pt-1">
-          {show.attended ? (
+          {show.attended && attendanceIsViewers ? (
             <Badge variant="success">I was there</Badge>
           ) : (
             <Badge variant="outline">Tracked</Badge>

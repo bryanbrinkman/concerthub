@@ -18,6 +18,7 @@ import { formatShortDate } from "@/lib/utils";
 import { setDigestAction } from "@/app/manage-actions";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
+import { siteToday } from "@/lib/dates";
 
 export const metadata = { title: "Activity" };
 export const dynamic = "force-dynamic";
@@ -62,13 +63,13 @@ export default async function ActivityPage() {
   const community = db ? await getCommunityActivity(db, 40) : [];
 
   // Personal sections (signed-in only).
-  const monthDay = new Date().toISOString().slice(5, 10);
+  const { monthDay, year: siteYear } = siteToday();
   const onThisDay = signedIn
     ? archive.shows
         .filter(
           (show) =>
             show.date.slice(5, 10) === monthDay &&
-            show.date.slice(0, 4) !== new Date().toISOString().slice(0, 4),
+            show.date.slice(0, 4) !== String(siteYear),
         )
         .map((show) => {
           const full = findShow(archive, show.id);
@@ -84,8 +85,7 @@ export default async function ActivityPage() {
             posterId: poster?.id,
             memory: memoryForShow(archive, show.id)?.text,
             photoCount: photosForShow(archive, show.id).length,
-            yearsAgo:
-              new Date().getUTCFullYear() - Number(show.date.slice(0, 4)),
+            yearsAgo: siteYear - Number(show.date.slice(0, 4)),
           };
         })
     : [];
@@ -128,7 +128,7 @@ export default async function ActivityPage() {
         <section aria-label="Your history today">
           <h2 className="mb-3 flex items-center gap-2 font-serif text-2xl">
             <CalendarClock className="h-5 w-5 text-primary" />
-            You were there — {formatShortDate(new Date().toISOString().slice(0, 10))}
+            You were there — {formatShortDate(siteToday().iso)}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {onThisDay.map((entry) => (

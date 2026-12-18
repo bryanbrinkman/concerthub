@@ -332,6 +332,16 @@ analysis matches; per-field accept-all.
   DB-backed counter, role-based admin before a second administrator,
   npm audit in CI.
 
+### Phase 2.995 — Production-readiness audit  ✅ (shipped; migration 0027)
+- See CHANGELOG 2026-12-18 "Production-readiness audit fixes": live
+  collection counts, merged-record redirects + similar-name duplicate
+  flagging, event/performance/performer/festival-day counting,
+  attendance-claim gating, no "More by Unknown", derived display titles
+  for generic poster names, fabricated-timestamp repair, site-timezone
+  anniversaries, vocabulary cleanup, signed-out smoke suite.
+- The ELO/MSG duplicate pair surfaces in /admin/integrity for review;
+  merging it there now leaves a permanent redirect from the retired URL.
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,

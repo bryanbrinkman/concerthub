@@ -60,6 +60,7 @@ import { ReportFlag } from "@/components/report-flag";
 import { WhoWasThere } from "@/components/who-was-there";
 import { getPublicShow } from "@/lib/public";
 import { givenSlug, showPath, showSlug } from "@/lib/paths";
+import { findRedirect } from "@/lib/redirects";
 import { isFestival as isFestivalEvent } from "@/lib/billing";
 import { thumbUrl } from "@/lib/img";
 import {
@@ -136,7 +137,14 @@ export default async function ShowDetailPage({
     // server-rendered view (logged-out visitors, crawlers, other users),
     // including the real setlist so it's viewable by all.
     const publicShow = await getPublicShow(id);
-    if (!publicShow) notFound();
+    if (!publicShow) {
+      // Merged away? The retired id permanently redirects to the
+      // canonical record (record_redirect, written at merge time).
+      const rdb = getDb();
+      const target = rdb ? await findRedirect(rdb, "show", id) : null;
+      if (target) permanentRedirect(`/shows/${target}`);
+      notFound();
+    }
     redirectToCanonical(
       showSlug({
         name: publicShow.name,

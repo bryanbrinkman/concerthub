@@ -17,9 +17,12 @@ export function RewindView({
   rewind: Rewind;
   name: string;
 }) {
+  // Event-based counting, consistent with profile statistics: one per
+  // night attended; "headliners" because Rewind attributes by the
+  // event's primary act (full bills live on each show page).
   const stats: Array<[string, number]> = [
-    ["shows", rewind.shows.length],
-    ["performers", rewind.performerCount],
+    ["concert events", rewind.shows.length],
+    ["headliners seen", rewind.performerCount],
     ["venues", rewind.venueCount],
     ["cities", rewind.cityCount],
     ["posters collected", rewind.posters.length],

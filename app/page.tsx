@@ -28,6 +28,7 @@ import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { JsonLd } from "@/components/json-ld";
 import { thumbUrl } from "@/lib/img";
+import { siteToday } from "@/lib/dates";
 
 /**
  * Public homepage — premium record-store editorial: a clear promise, a
@@ -115,8 +116,8 @@ export default async function HomePage() {
 
   // Personal "on this day": shows YOU attended on today's date in past
   // years — the strongest reason to stop by between concerts.
-  const monthDay = new Date().toISOString().slice(5, 10);
-  const thisYear = new Date().toISOString().slice(0, 4);
+  const { monthDay, year } = siteToday();
+  const thisYear = String(year);
   const myOnThisDay = signedIn
     ? archive.shows
         .filter(
@@ -464,7 +465,7 @@ export default async function HomePage() {
                   </div>
                 )}
                 <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                  {design.wantCount} collectors want this
+                  {design.wantCount} collector{design.wantCount === 1 ? " wants" : "s want"} this
                 </p>
               </Link>
             ))}

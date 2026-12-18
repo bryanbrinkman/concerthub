@@ -12,7 +12,15 @@ import type { Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 
 export interface ProfileStats {
+  /** Unique concert EVENTS attended (a festival day is one event; a
+   * co-headline bill is one event). */
   concerts: number;
+  /** Individual artist PERFORMANCES witnessed — one per act on the bill
+   * of each attended event (bill-aware; headliner-only shows count 1). */
+  performances: number;
+  /** Festival days attended (festival_day events, plus multi-day
+   * festival records counted once — attendance is recorded per event). */
+  festivalDays: number;
   uniquePerformers: number;
   uniqueVenues: number;
   uniqueCities: number;
@@ -73,6 +81,7 @@ export async function getProfileData(
       venueCity: t.venues.city,
       favorite: t.userShows.favorite,
       setlistFmUrl: t.shows.setlistFmUrl,
+      eventType: t.shows.eventType,
     })
     .from(t.userShows)
     .innerJoin(t.shows, eq(t.userShows.showId, t.shows.id))
@@ -138,6 +147,13 @@ export async function getProfileData(
     // Shows without lineup rows still credit the primary act.
     if (!billedShows.has(show.id)) addPerformance(show.artistId, show.artistName);
   }
+  // Performances witnessed: one per act per attended event — distinct
+  // from events (one per night) and from unique performers (deduped).
+  const performances =
+    billRows.length + attended.filter((s) => !billedShows.has(s.id)).length;
+  const festivalDays = attended.filter(
+    (s) => s.eventType === "festival_day" || s.eventType === "festival",
+  ).length;
 
   const venueCount = new Map<string, { name: string; count: number }>();
   const cities = new Set<string>();
@@ -173,6 +189,8 @@ export async function getProfileData(
 
   const stats: ProfileStats = {
     concerts: attended.length,
+    performances,
+    festivalDays,
     uniquePerformers: performerCount.size,
     uniqueVenues: venueCount.size,
     uniqueCities: cities.size,

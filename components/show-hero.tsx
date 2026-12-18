@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   BadgeCheck,
+  Check,
   CalendarDays,
   MapPin,
   NotebookPen,
@@ -198,29 +199,21 @@ export function ShowHero({
             </p>
           </div>
 
-          {/* Attendance */}
-          <div className="flex flex-wrap items-center gap-3">
-            {show.attended ? (
-              <>
-                <div className="flex -space-x-2">
-                  {["from-zinc-500 to-zinc-700", "from-stone-500 to-stone-700", "from-slate-500 to-slate-700"].map(
-                    (g) => (
-                      <div
-                        key={g}
-                        className={`h-6 w-6 rounded-full border-2 border-card bg-gradient-to-br ${g}`}
-                      />
-                    ),
-                  )}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  You{show.attendeeCount ? ` and ${show.attendeeCount} others` : ""}{" "}
-                  were there
+          {/* Attendance — strictly the signed-in viewer's own record.
+              Demo/visitor views (canEdit false) never claim "you were
+              there", and no decorative fake attendees are rendered. */}
+          {canEdit ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {show.attended ? (
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Check className="h-4 w-4 text-emerald-400" />
+                  You were there
                 </p>
-              </>
-            ) : (
-              <Badge variant="outline">Not marked as attended</Badge>
-            )}
-          </div>
+              ) : (
+                <Badge variant="outline">Not marked as attended</Badge>
+              )}
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap gap-2 pt-1">
             {canEdit ? (

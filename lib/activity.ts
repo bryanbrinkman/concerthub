@@ -5,7 +5,7 @@
  * lagging migration drops that source instead of the feed.
  */
 
-import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import type { Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
@@ -117,20 +117,24 @@ export async function getCommunityActivity(
     /* poster_design not migrated (0015) */
   }
 
-  // New public collections.
+  // New public collections. The print count is derived LIVE from the
+  // collection_poster join — the stored item_count column drifts (it
+  // was seeded/denormalized and is not maintained by add/remove), which
+  // let the feed advertise prints that /c/<id> then couldn't show.
   try {
+    const realCount = sql<number>`(select count(*) from "collection_poster" cp where cp."collection_id" = ${t.collections.id})`;
     const rows = await db
       .select({
         id: t.collections.id,
         name: t.collections.name,
-        itemCount: t.collections.itemCount,
+        itemCount: realCount.as("real_count"),
         createdAt: t.collections.createdAt,
         ownerId: t.collections.userId,
         ownerName: t.users.name,
       })
       .from(t.collections)
       .innerJoin(t.users, eq(t.collections.userId, t.users.id))
-      .where(and(isNotNull(t.collections.createdAt), gte(t.collections.itemCount, 1)))
+      .where(and(isNotNull(t.collections.createdAt), sql`${realCount} >= 1`))
       .orderBy(sql`${t.collections.createdAt} DESC`)
       .limit(Math.ceil(limit / 3));
     for (const row of rows) {
