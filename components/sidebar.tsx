@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Archive,
   Sparkles,
   ArrowLeftRight,
   CalendarDays,
@@ -36,6 +37,7 @@ import type { ArchiveCounts } from "@/lib/archive";
 import { signInAction, signOutAction } from "@/app/auth-actions";
 
 interface SidebarUser {
+  id?: string | null;
   name?: string | null;
   image?: string | null;
 }
@@ -76,8 +78,13 @@ const MORE_NAV: NavItem[] = [
   { label: "Import", href: "/import", icon: Download },
 ];
 
-function collectionNav(counts: ArchiveCounts): NavItem[] {
+function collectionNav(counts: ArchiveCounts, userId?: string | null): NavItem[] {
   return [
+    // The archive profile is the whole collection in one place — it
+    // leads the personal section (signed-in only; it needs a user id).
+    ...(userId
+      ? [{ label: "My Archive", href: `/u/${userId}`, icon: Archive, count: undefined }]
+      : []),
     { label: "My Shows", href: "/my-shows", icon: CalendarDays, count: counts.shows },
     { label: "My Posters", href: "/my-posters", icon: ImageIcon, count: counts.posters },
     { label: "My Gallery", href: "/my-gallery", icon: Frame, count: undefined },
@@ -318,11 +325,13 @@ function SidebarBody({
         {/* Personal section — signed-in users only */}
         {user ? (
           <div>
+            {/* "My Archive" is the profile page link below, so the
+                section takes the broader name. */}
             <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              My Archive
+              My Collection
             </p>
             <div className="space-y-0.5">
-              {collectionNav(counts).map((item) => (
+              {collectionNav(counts, user?.id).map((item) => (
                 <NavLink
                   key={item.label}
                   item={item}

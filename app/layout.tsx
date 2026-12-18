@@ -153,7 +153,11 @@ export default async function RootLayout({
           missingEnv={authEnabled ? [] : missingAuthEnv()}
           user={
             session?.user
-              ? { name: session.user.name, image: session.user.image }
+              ? {
+                  id: sessionUserId,
+                  name: session.user.name,
+                  image: session.user.image,
+                }
               : null
           }
         />
