@@ -353,7 +353,7 @@ async function loadContributions(
 /** Shows that happened on today's month-day in past years. */
 async function loadOnThisDay(db: Db): Promise<Array<HomeShow & { yearsAgo: number }>> {
   try {
-    const { monthDay } = siteToday();
+    const { monthDay, year } = siteToday();
     const rows = await db
       .select({
         id: t.shows.id,
@@ -369,7 +369,6 @@ async function loadOnThisDay(db: Db): Promise<Array<HomeShow & { yearsAgo: numbe
       .where(sql`to_char(${t.shows.date}::date, 'MM-DD') = ${monthDay}`)
       .orderBy(t.shows.date)
       .limit(4);
-    const year = now.getUTCFullYear();
     return rows
       .map((r) => ({
         id: r.id,
