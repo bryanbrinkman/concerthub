@@ -351,6 +351,18 @@ export const posters = pgTable("poster", {
 });
 
 /** AI-call usage log (drizzle/0021): rate limiting + cost estimates. */
+/** Privacy-conscious product analytics (drizzle/0026): WHAT happened
+ * and WHO crossed a milestone — never where from. No IP, UA, referrer,
+ * or payload columns exist by design; rows cascade with the account.
+ * Milestone events ('first_*', 'account_created') are unique per user
+ * via a partial index. */
+export const productEvents = pgTable("product_event", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+});
+
 export const aiUsage = pgTable("ai_usage", {
   id: text("id").primaryKey().$defaultFn(uuid),
   userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
@@ -376,6 +388,8 @@ export const userPrefs = pgTable("user_pref", {
   showAttendance: boolean("show_attendance"),
   /** Email digest cadence: off | daily | weekly (drizzle/0023). */
   digest: text("digest"),
+  /** Return-visit marker for 7/30-day retention (drizzle/0026). */
+  lastSeenAt: timestamp("last_seen_at", { mode: "date" }),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow(),
 });
 

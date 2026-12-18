@@ -5,6 +5,7 @@ import { currentUserId } from "@/auth";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { runProviderForShow } from "@/lib/enrich/engine";
+import { badContentType, isJsonRequest } from "@/lib/request-guard";
 
 /**
  * POST /api/enrich { showId, provider }
@@ -18,6 +19,7 @@ import { runProviderForShow } from "@/lib/enrich/engine";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
+  if (!isJsonRequest(request)) return badContentType();
   const userId = await currentUserId();
   const db = getDb();
   if (!userId || !db) {

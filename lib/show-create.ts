@@ -17,6 +17,7 @@ import {
   upsertVenue,
   type LineupEntry,
 } from "@/lib/upserts";
+import { track } from "@/lib/analytics";
 import { parseSetlistFmUrl } from "@/lib/setlistfm";
 import { isUndefinedColumn } from "@/lib/resilience";
 
@@ -169,6 +170,8 @@ export async function createShow(
     .insert(t.userShows)
     .values({ userId, showId, attended: true, favorite: input.favorite ?? false })
     .onConflictDoNothing();
+
+  await track(db, userId, "first_concert");
 
   return showId;
 }

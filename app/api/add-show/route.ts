@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { currentUserId } from "@/auth";
 import { getDb } from "@/lib/db";
 import { createShow, type CreateShowInput } from "@/lib/show-create";
+import { badContentType, isJsonRequest } from "@/lib/request-guard";
 
 /**
  * POST /api/add-show — create a show from the stepped wizard and return
@@ -13,6 +14,7 @@ import { createShow, type CreateShowInput } from "@/lib/show-create";
 export const maxDuration = 30;
 
 export async function POST(request: Request) {
+  if (!isJsonRequest(request)) return badContentType();
   const userId = await currentUserId();
   const db = getDb();
   if (!userId || !db) {

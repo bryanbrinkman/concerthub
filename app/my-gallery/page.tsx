@@ -148,7 +148,11 @@ export default async function MyGalleryPage({
                 label="Share this wall"
               />
             ) : (
-              <ShareButton path={`/u/${archive.userId}`} label="Share my wall" />
+              <ShareButton
+                path={`/u/${archive.userId}`}
+                label="Share my wall"
+                trackEvent="profile_shared"
+              />
             )
           ) : undefined
         }

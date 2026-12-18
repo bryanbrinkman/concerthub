@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { currentUserId } from "@/auth";
 import {
+import { badContentType, isJsonRequest } from "@/lib/request-guard";
   getExpressoBeansDetails,
   parseExpressoBeansPaste,
   parseExpressoBeansUrl,
@@ -23,6 +24,7 @@ export const maxDuration = 20;
 const MAX_PASTE_BYTES = 300_000;
 
 export async function POST(request: Request) {
+  if (!isJsonRequest(request)) return badContentType();
   const userId = await currentUserId();
   if (!userId) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });

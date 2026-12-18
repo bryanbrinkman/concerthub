@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
+import { thumbUrl } from "@/lib/img";
 
 export const metadata = routeMetadata({
   title: "Poster Artists — Concert Poster Designers | Concert Collect",
@@ -83,7 +84,7 @@ export default async function PosterArtistsPage({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           key={thumb}
-                          src={thumb}
+                          src={thumbUrl(thumb, 220)}
                           alt=""
                           loading="lazy"
                           className="h-20 w-14 rounded-md border border-white/10 bg-black/40 object-contain"

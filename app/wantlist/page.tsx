@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { ShareButton } from "@/components/share-button";
 import { inputClass } from "@/components/form-controls";
+import { thumbUrl } from "@/lib/img";
 
 export const metadata = { title: "Wantlist" };
 
@@ -185,7 +186,7 @@ export default async function WantlistPage({
                 {poster.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={poster.imageUrl}
+                    src={thumbUrl(poster.imageUrl, 420)}
                     alt={poster.title}
                     loading="lazy"
                     className="h-20 w-16 rounded-md border border-white/10 bg-black/40 object-contain"

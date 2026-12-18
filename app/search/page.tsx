@@ -7,6 +7,7 @@ import { artistPath, posterPath, showPath, venuePath } from "@/lib/paths";
 import { formatShortDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { thumbUrl } from "@/lib/img";
 
 /** Internal search results — useful to people, kept out of the index
  * (robots.txt disallows /search and the page is noindex). */
@@ -118,7 +119,7 @@ export default async function SearchPage({
                     {poster.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={poster.imageUrl}
+                        src={thumbUrl(poster.imageUrl, 420)}
                         alt={`${poster.artistName ?? poster.title} concert poster by ${poster.designer}`}
                         loading="lazy"
                         className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform group-hover:scale-[1.02]"

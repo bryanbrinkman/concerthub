@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 
 import { currentUserId } from "@/auth";
+import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { getExpressoBeansDetails } from "@/lib/expressobeans";
+import { isUndefinedColumn } from "@/lib/resilience";
 
 /** Deletes for user-owned archive items. Ownership enforced in the WHERE. */
 
@@ -65,7 +68,107 @@ export async function setPosterStateAction(formData: FormData) {
     .update(t.posters)
     .set({ state, owned: state !== "want" })
     .where(and(eq(t.posters.id, id), eq(t.posters.userId, ctx.userId)));
+  if (state === "want") await track(ctx.db, ctx.userId, "first_wantlist");
   revalidatePath("/", "layout");
+}
+
+/**
+ * "I have this print" / "I want this print" on someone else's poster
+ * record: creates the VIEWER's own copy of the same design — catalog
+ * facts only (title, artist credit, year, show link, design link,
+ * artwork, edition-level details). Copy-level fields that belong to the
+ * other collector (copy number, signed, condition, price, notes) are
+ * never cloned. Lands on the edit form to fill those in.
+ */
+export async function addOwnCopyAction(formData: FormData) {
+  const sourceId = String(formData.get("posterId") ?? "");
+  const state = String(formData.get("state") ?? "own");
+  const ctx = await requireUserDb();
+  if (!ctx || !sourceId || !POSTER_STATES.has(state)) return;
+
+  const [source] = await ctx.db
+    .select({
+      userId: t.posters.userId,
+      title: t.posters.title,
+      designer: t.posters.designer,
+      year: t.posters.year,
+      showId: t.posters.showId,
+      imageUrl: t.posters.imageUrl,
+      gradient: t.posters.gradient,
+      editions: t.posters.editions,
+    })
+    .from(t.posters)
+    .where(eq(t.posters.id, sourceId));
+  if (!source || source.userId === ctx.userId) return;
+
+  // Design-level extras — guarded separately (0013/0015 columns).
+  let variantOf: string | null = null;
+  let designId: string | null = null;
+  let posterType = "show";
+  try {
+    const [extra] = await ctx.db
+      .select({
+        variantOf: t.posters.variantOf,
+        designId: t.posters.designId,
+        posterType: t.posters.posterType,
+      })
+      .from(t.posters)
+      .where(eq(t.posters.id, sourceId));
+    variantOf = extra?.variantOf ?? null;
+    designId = extra?.designId ?? null;
+    posterType = extra?.posterType ?? "show";
+  } catch {
+    /* lagging schema */
+  }
+
+  // Edition facts are design-level; copy identity fields are not.
+  const editions = (source.editions ?? []).slice(0, 1).map((edition) => ({
+    id: crypto.randomUUID(),
+    name: edition.name,
+    runSize: edition.runSize,
+    technique: edition.technique,
+    widthIn: edition.widthIn,
+    heightIn: edition.heightIn,
+    dimensions: edition.dimensions,
+    printer: edition.printer,
+    signed: false,
+  }));
+
+  const values = {
+    userId: ctx.userId,
+    title: source.title,
+    designer: source.designer,
+    year: source.year,
+    showId: source.showId,
+    imageUrl: source.imageUrl,
+    gradient: source.gradient,
+    editions,
+    owned: state !== "want",
+    state,
+    variantOf: variantOf ?? undefined,
+    designId: designId ?? undefined,
+    posterType,
+  };
+  let newId: string | undefined;
+  try {
+    const inserted = await ctx.db
+      .insert(t.posters)
+      .values(values)
+      .returning({ id: t.posters.id });
+    newId = inserted[0]?.id;
+  } catch (error) {
+    if (!isUndefinedColumn(error)) throw error;
+    const { variantOf: _a, designId: _b, posterType: _c, ...legacy } = values;
+    const inserted = await ctx.db
+      .insert(t.posters)
+      .values(legacy)
+      .returning({ id: t.posters.id });
+    newId = inserted[0]?.id;
+  }
+  await track(ctx.db, ctx.userId, "first_poster");
+  if (state === "want") await track(ctx.db, ctx.userId, "first_wantlist");
+  revalidatePath("/", "layout");
+  redirect(newId ? `/edit/poster/${newId}` : "/my-posters");
 }
 
 /**
@@ -157,6 +260,7 @@ export async function setPosterStatusAction(formData: FormData) {
         editorId: ctx.userId,
         change: { posterStatus: status, posterStatusEvidence: evidence || null },
       });
+      await track(ctx.db, ctx.userId, "first_contribution");
     } catch {
       // record_revision not migrated yet (0018)
     }

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/form-controls";
 import { currentUserId } from "@/auth";
 import { JsonLd } from "@/components/json-ld";
+import { thumbUrl } from "@/lib/img";
 import {
   breadcrumbJsonLd,
   itemListJsonLd,
@@ -234,7 +235,7 @@ export default async function PosterArtistPage({
             {work.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={work.imageUrl}
+                src={thumbUrl(work.imageUrl, 560)}
                 alt={`${work.artistName ?? work.title} poster by ${artist.name}`}
                 loading="lazy"
                 className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"

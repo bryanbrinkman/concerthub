@@ -24,6 +24,7 @@ import { breadcrumbJsonLd, musicGroupJsonLd, routeMetadata } from "@/lib/seo";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
 import { currentUserId } from "@/auth";
+import { thumbUrl } from "@/lib/img";
 
 export async function generateMetadata({
   params,
@@ -208,7 +209,7 @@ export default async function ArtistDetailPage({
                     {poster.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={poster.imageUrl}
+                        src={thumbUrl(poster.imageUrl, 420)}
                         alt={poster.title}
                         loading="lazy"
                         className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform group-hover:scale-[1.02]"
@@ -250,7 +251,7 @@ export default async function ArtistDetailPage({
                       {poster.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={poster.imageUrl}
+                          src={thumbUrl(poster.imageUrl, 420)}
                           alt={poster.title}
                           loading="lazy"
                           className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform group-hover:scale-[1.02]"

@@ -61,6 +61,7 @@ import { WhoWasThere } from "@/components/who-was-there";
 import { getPublicShow } from "@/lib/public";
 import { givenSlug, showPath, showSlug } from "@/lib/paths";
 import { isFestival as isFestivalEvent } from "@/lib/billing";
+import { thumbUrl } from "@/lib/img";
 import {
   breadcrumbJsonLd,
   locationLine,
@@ -553,7 +554,7 @@ export default async function ShowDetailPage({
                           {p.imageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={p.imageUrl}
+                              src={thumbUrl(p.imageUrl, 420)}
                               alt={`${p.title} — poster art by ${p.designer}`}
                               loading="lazy"
                               className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"

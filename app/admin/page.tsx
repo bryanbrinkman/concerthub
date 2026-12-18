@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { KeyRound, LogOut, ShieldCheck, Users } from "lucide-react";
-import { desc, eq, gte, sql } from "drizzle-orm";
+import { desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 
 import { currentUserId } from "@/auth";
+import { analyticsReadout } from "@/lib/analytics";
+import { communityGapCounts } from "@/lib/contribute";
+import { findIntegrityIssues } from "@/lib/integrity";
 import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { isAdmin, adminEnabled } from "@/lib/admin";
@@ -206,6 +209,86 @@ export default async function AdminPage({
       console.warn("[admin] query failed:", error);
     }
   }
+  // ---- Growth metrics (each source guarded: a pending migration drops
+  // one tile, never the dashboard) ----
+  const count = async (fn: () => Promise<number>): Promise<number | null> => {
+    try {
+      return await fn();
+    } catch {
+      return null;
+    }
+  };
+  const one = async (
+    q: Promise<Array<{ n: number }>>,
+  ): Promise<number> => Number((await q)[0]?.n ?? 0);
+  const since30 = new Date(Date.now() - 30 * 86_400_000);
+  const [
+    totalPosters,
+    totalShows,
+    verifiedArtists,
+    contributions,
+    openFlags,
+    openClaims,
+    activeCollectors,
+    analytics,
+    gaps,
+  ] = await Promise.all([
+    count(() => one(db!.select({ n: sql<number>`count(*)` }).from(t.posters))),
+    count(() => one(db!.select({ n: sql<number>`count(*)` }).from(t.shows))),
+    count(() =>
+      one(
+        db!
+          .select({ n: sql<number>`count(*)` })
+          .from(t.posterArtists)
+          .where(isNotNull(t.posterArtists.claimedBy)),
+      ),
+    ),
+    count(() =>
+      one(db!.select({ n: sql<number>`count(*)` }).from(t.recordRevisions)),
+    ),
+    count(() =>
+      one(
+        db!
+          .select({ n: sql<number>`count(*)` })
+          .from(t.recordFlags)
+          .where(eq(t.recordFlags.status, "open")),
+      ),
+    ),
+    count(() =>
+      one(
+        db!
+          .select({ n: sql<number>`count(*)` })
+          .from(t.artistClaims)
+          .where(eq(t.artistClaims.status, "open")),
+      ),
+    ),
+    // Active = seen in the last 30 days (retention marker, 0026).
+    count(() =>
+      one(
+        db!
+          .select({ n: sql<number>`count(*)` })
+          .from(t.userPrefs)
+          .where(gte(t.userPrefs.lastSeenAt, since30)),
+      ),
+    ),
+    db ? analyticsReadout(db as Db) : Promise.resolve(null),
+    db
+      ? communityGapCounts(db as Db)
+      : Promise.resolve({ posters: 0, missingCredit: 0, missingEdition: 0, unverified: 0 }),
+  ]);
+  let dupCount: number | null = null;
+  if (db) {
+    try {
+      const report = await findIntegrityIssues(db as Db);
+      dupCount =
+        report.dupShows.length +
+        report.dupVenues.length +
+        report.suspectArtists.length;
+    } catch {
+      /* scan unavailable */
+    }
+  }
+
   // Founding Collector is administrator-assigned — this is where it's
   // granted (or taken back), one account at a time.
   const founding = new Set<string>();
@@ -234,14 +317,6 @@ export default async function AdminPage({
   // "Other than me": the signed-in owner's own row is set aside.
   const others = data.rows.filter((row) => row.id !== viewerId);
   const recentOthers = data.recent.filter((row) => row.userId !== viewerId);
-  const totals = others.reduce(
-    (acc, row) => ({
-      shows: acc.shows + row.shows,
-      posters: acc.posters + row.posters,
-      artifacts: acc.artifacts + row.ephemera + row.photos + row.memories,
-    }),
-    { shows: 0, posters: 0, artifacts: 0 },
-  );
 
   return (
     <div className="space-y-8">
@@ -270,21 +345,67 @@ export default async function AdminPage({
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: "Accounts (others)", value: others.length },
-          { label: "Shows tracked", value: totals.shows },
-          { label: "Posters cataloged", value: totals.posters },
-          { label: "Other artifacts", value: totals.artifacts },
-        ].map((stat) => (
-          <Card key={stat.label}>
+      {/* ---- The state of the archive ---- */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {(
+          [
+            ["Registered users", data.rows.length],
+            ["Active (30d)", activeCollectors],
+            ["Public posters", totalPosters],
+            ["Unique concerts", totalShows],
+            ["Verified poster artists", verifiedArtists],
+            ["Catalog contributions", contributions],
+          ] as Array<[string, number | null]>
+        ).map(([label, value]) => (
+          <Card key={label}>
             <CardContent className="p-4">
-              <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
-              <p className="text-xs text-muted-foreground">{stat.label}</p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {value === null ? "—" : value}
+              </p>
+              <p className="text-xs text-muted-foreground">{label}</p>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      {/* ---- Work queue ---- */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(
+          [
+            [
+              "Pending moderation",
+              openFlags !== null || openClaims !== null
+                ? (openFlags ?? 0) + (openClaims ?? 0)
+                : null,
+              "/admin/integrity",
+            ],
+            ["Potential duplicates", dupCount, "/admin/integrity"],
+            ["Recently reported", openFlags, "/admin/integrity"],
+            [
+              "Missing metadata",
+              gaps.missingCredit + gaps.missingEdition,
+              "/contribute",
+            ],
+          ] as Array<[string, number | null, string]>
+        ).map(([label, value, href]) => (
+          <Link key={label} href={href}>
+            <Card className="h-full transition-colors hover:border-white/20">
+              <CardContent className="p-4">
+                <p className="text-2xl font-semibold tabular-nums">
+                  {value === null ? "—" : value}
+                </p>
+                <p className="text-xs text-muted-foreground">{label}</p>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+      <p className="-mt-4 text-xs text-muted-foreground">
+        “Missing metadata” counts posters without an artist credit (
+        {gaps.missingCredit}) or edition details ({gaps.missingEdition});{" "}
+        {gaps.unverified} records are not yet verified. A “—” means that
+        source&apos;s migration hasn&apos;t run yet.
+      </p>
 
       {aiStats && aiStats.calls > 0 ? (
         <p className="text-xs text-muted-foreground">
@@ -293,6 +414,55 @@ export default async function AdminPage({
           estimate, not billing).
         </p>
       ) : null}
+
+      {/* ---- Activation & retention (privacy-conscious product events:
+             event name + account only — no IP, UA, or device data) ---- */}
+      <section>
+        <h2 className="mb-1 text-base font-semibold">
+          Activation &amp; retention
+        </h2>
+        <p className="mb-3 text-xs text-muted-foreground">
+          How many collectors reach each milestone — the number that
+          matters, not raw signups. Returns count collectors coming back
+          after 7+ or 30+ days away (last 30 days: {analytics?.returns7d ?? 0}{" "}
+          after 7d · {analytics?.returns30d ?? 0} after 30d).
+        </p>
+        {!analytics ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
+            Run migration 0026 to enable product analytics.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-[420px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Milestone</th>
+                  <th className="px-3 py-2 text-right font-medium">Collectors</th>
+                  <th className="px-3 py-2 text-right font-medium">Last 30d</th>
+                </tr>
+              </thead>
+              <tbody>
+                {analytics.funnel.map((row) => (
+                  <tr
+                    key={row.event}
+                    className="border-b border-border/60 last:border-0"
+                  >
+                    <td className="px-3 py-2">
+                      {row.event.replace(/_/g, " ")}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {row.users}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {row.last30d}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section>
         <h2 className="mb-3 text-base font-semibold">Who's signed up</h2>

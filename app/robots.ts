@@ -32,6 +32,7 @@ export default function robots(): MetadataRoute.Robots {
           "/c/", // share-link collection views — reachable, not advertised
           "/walls/", // share-link wall arrangements
           "/wantlist", // personal
+          "/rewind", // personal (shared rewinds live under /u/, noindexed)
           "/activity", // personalized feed
           "/contribute", // signed-in work queue
         ],

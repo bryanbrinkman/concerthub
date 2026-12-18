@@ -13,6 +13,7 @@ import {
   Download,
   Frame,
   Heart,
+  History,
   Home,
   Image as ImageIcon,
   Library,
@@ -85,6 +86,7 @@ function collectionNav(counts: ArchiveCounts): NavItem[] {
     { label: "Tickets", href: "/tickets", icon: Ticket, count: counts.tickets },
     { label: "Merch", href: "/merch", icon: Shirt, count: counts.merch },
     { label: "Memories", href: "/memories", icon: StickyNote, count: undefined },
+    { label: "Rewind", href: "/rewind", icon: History, count: undefined },
   ];
 }
 

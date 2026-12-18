@@ -22,7 +22,7 @@ import { posterArtistSlug } from "@/lib/utils";
 /* Fuzzy matching (trigram dice similarity, accent/case-insensitive)   */
 /* ------------------------------------------------------------------ */
 
-const fold = (s: string): string =>
+export const fold = (s: string): string =>
   s
     .toLowerCase()
     .normalize("NFD")
@@ -39,7 +39,7 @@ const trigrams = (s: string): Set<string> => {
 };
 
 /** Dice coefficient over trigrams — 0..1. */
-function similarity(a: string, b: string): number {
+export function similarity(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
   const ta = trigrams(a);
@@ -54,7 +54,7 @@ function similarity(a: string, b: string): number {
  * wins; otherwise the best trigram similarity against any word (typo
  * tolerance: "balroom" still finds "ballroom"). 0 = no match.
  */
-function termScore(term: string, haystack: string): number {
+export function termScore(term: string, haystack: string): number {
   if (!term || !haystack) return 0;
   if (haystack.includes(term)) return 1;
   if (term.length < 4) return 0; // too short for fuzzy — substring only
@@ -67,7 +67,7 @@ function termScore(term: string, haystack: string): number {
 }
 
 /** Coverage score: how much of the query a record satisfies (0..1). */
-function coverage(terms: string[], haystack: string): number {
+export function coverage(terms: string[], haystack: string): number {
   if (terms.length === 0) return 0;
   let total = 0;
   for (const term of terms) total += termScore(term, haystack);

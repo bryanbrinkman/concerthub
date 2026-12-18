@@ -5,6 +5,7 @@ import { AuthError } from "next-auth";
 import { eq } from "drizzle-orm";
 
 import { signIn, signOut } from "@/auth";
+import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { users } from "@/lib/db/schema";
@@ -51,16 +52,22 @@ export async function registerAction(formData: FormData) {
     .where(eq(users.username, username));
   if (existing[0]) redirect("/login?mode=signup&error=taken");
 
+  let newUserId: string | undefined;
   try {
-    await db.insert(users).values({
-      name: displayName,
-      username,
-      passwordHash: await hashPassword(password),
-    });
+    const inserted = await db
+      .insert(users)
+      .values({
+        name: displayName,
+        username,
+        passwordHash: await hashPassword(password),
+      })
+      .returning({ id: users.id });
+    newUserId = inserted[0]?.id;
   } catch {
     // Unique-index race with a concurrent signup for the same name.
     redirect("/login?mode=signup&error=taken");
   }
+  if (newUserId) await track(db, newUserId, "account_created");
 
   try {
     await signIn("credentials", { username, password, redirectTo: "/" });

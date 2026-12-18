@@ -11,17 +11,28 @@ export function ShareButton({
   label = "Share",
   size = "sm",
   variant = "outline",
+  trackEvent,
 }: {
   /** Absolute path to share; defaults to the current page. */
   path?: string;
   label?: string;
   size?: "sm" | "default";
   variant?: "outline" | "secondary" | "default";
+  /** Optional allowlisted product event ("profile_shared" | "rewind_shared"). */
+  trackEvent?: string;
 }) {
   const [copied, setCopied] = React.useState(false);
 
   async function copy() {
     const url = path ? `${window.location.origin}${path}` : window.location.href;
+    if (trackEvent) {
+      // Fire-and-forget; analytics never blocks the share.
+      fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event: trackEvent }),
+      }).catch(() => {});
+    }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);

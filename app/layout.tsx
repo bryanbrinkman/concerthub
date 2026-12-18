@@ -10,6 +10,8 @@ import {
   getArchive,
   showTitleFor,
 } from "@/lib/archive";
+import { touchLastSeen } from "@/lib/analytics";
+import { getDb } from "@/lib/db";
 import { formatShortDate, posterArtistSlug } from "@/lib/utils";
 import { Sidebar } from "@/components/sidebar";
 import { Onboarding } from "@/components/onboarding";
@@ -57,6 +59,14 @@ export default async function RootLayout({
     } catch (error) {
       console.warn("[layout] auth() failed — rendering signed-out:", error);
     }
+  }
+
+  // Retention marker: throttled to one write per hour; records 7/30-day
+  // returns. Best-effort — never blocks a render on failure.
+  const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
+  if (sessionUserId) {
+    const db = getDb();
+    if (db) await touchLastSeen(db, sessionUserId).catch(() => {});
   }
 
   // ⌘K search index: posters lead (the primary collectible), then the

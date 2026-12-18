@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { currentUserId } from "@/auth";
 import { lookupSetlistPreview } from "@/lib/setlistfm";
+import { badContentType, isJsonRequest } from "@/lib/request-guard";
 
 /**
  * POST /api/setlist-lookup { artistName, date }
@@ -13,6 +14,7 @@ import { lookupSetlistPreview } from "@/lib/setlistfm";
 export const maxDuration = 20;
 
 export async function POST(request: Request) {
+  if (!isJsonRequest(request)) return badContentType();
   const userId = await currentUserId();
   if (!userId) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });

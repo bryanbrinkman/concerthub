@@ -11,6 +11,7 @@ import {
   type PosterAnalysis,
 } from "@/lib/ai";
 import { classifyPerformerName } from "@/lib/normalize";
+import { badContentType, isJsonRequest } from "@/lib/request-guard";
 
 /**
  * POST /api/ai-analyze { imageUrl, imageHash? }
@@ -42,6 +43,7 @@ function allowedImageUrl(raw: string): string | null {
 }
 
 export async function POST(request: Request) {
+  if (!isJsonRequest(request)) return badContentType();
   const userId = await currentUserId();
   const db = getDb() as Db | null;
   if (!userId || !db) {

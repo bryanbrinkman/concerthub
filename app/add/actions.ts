@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { currentUserId } from "@/auth";
 import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
+import { track } from "@/lib/analytics";
 import { gradientFor } from "@/lib/archive";
 import {
   addToShowLineup,
@@ -253,6 +254,7 @@ export async function updateShowAction(formData: FormData) {
         editorId: userId,
         change: set,
       });
+      await track(db, userId, "first_contribution");
     } catch {
       // record_revision / updated_at not migrated yet (0018)
     }
@@ -504,6 +506,11 @@ export async function addPosterAction(formData: FormData) {
   }
   await recordPosterArtist(db, formData, designer);
 
+  // Activation milestones (privacy-conscious: event name + user only).
+  await track(db, userId, "first_poster");
+  if (values.state === "want") await track(db, userId, "first_wantlist");
+  if (cover) await track(db, userId, "poster_upload");
+
   revalidatePath("/", "layout");
   // Land by the memory panel with a fresh-poster nudge — the moment to
   // capture "the night this is from" is right after cataloging it.
@@ -716,6 +723,7 @@ export async function updatePosterAction(formData: FormData) {
       editorId: userId,
       change: publicChange,
     });
+    await track(db, userId, "first_contribution");
   } catch {
     // record_revision not migrated yet (0018)
   }
@@ -801,6 +809,8 @@ export async function quickAddPosterAction(formData: FormData): Promise<{
       .insert(t.posters)
       .values(values)
       .returning({ id: t.posters.id });
+    await track(db as Db, userId, "first_poster");
+    if (imageUrl) await track(db as Db, userId, "poster_upload");
     revalidatePath("/", "layout");
     return { ok: true, id: inserted[0]?.id };
   } catch (error) {

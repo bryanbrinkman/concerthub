@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { getArchive, posterState } from "@/lib/archive";
 import {
+  addOwnCopyAction,
   refreshPosterValueAction,
   setPosterStateAction,
   setPosterValueFromEbayAction,
@@ -30,6 +31,7 @@ import { JsonLd } from "@/components/json-ld";
 import { ReportFlag } from "@/components/report-flag";
 import { getPublicPoster } from "@/lib/public";
 import { givenSlug, posterPath, posterSlug } from "@/lib/paths";
+import { thumbUrl } from "@/lib/img";
 import {
   breadcrumbJsonLd,
   posterJsonLd,
@@ -530,7 +532,7 @@ export default async function PosterRecordPage({
               {p.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={p.imageUrl}
+                  src={thumbUrl(p.imageUrl, 480)}
                   alt={p.title}
                   loading="lazy"
                   className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform group-hover:scale-[1.02]"
@@ -590,6 +592,26 @@ export default async function PosterRecordPage({
                 Edit details
               </Link>
             </Button>
+          ) : viewerId ? (
+            // Another collector's record: one click starts YOUR copy of
+            // the same design (catalog facts only — their copy details
+            // and private fields are never cloned).
+            <div className="flex items-center gap-2">
+              <form action={addOwnCopyAction}>
+                <input type="hidden" name="posterId" value={record.id} />
+                <input type="hidden" name="state" value="own" />
+                <Button type="submit" variant="outline" size="sm">
+                  I have this print
+                </Button>
+              </form>
+              <form action={addOwnCopyAction}>
+                <input type="hidden" name="posterId" value={record.id} />
+                <input type="hidden" name="state" value="want" />
+                <Button type="submit" variant="ghost" size="sm">
+                  I want it
+                </Button>
+              </form>
+            </div>
           ) : undefined
         }
       />

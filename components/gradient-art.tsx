@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { thumbUrl } from "@/lib/img";
 import { cn } from "@/lib/utils";
 import type { GradientKey } from "@/lib/types";
 
@@ -61,7 +62,9 @@ export function GradientArt({
             "absolute inset-0 bg-center bg-no-repeat",
             fit === "contain" ? "bg-contain" : "bg-cover",
           )}
-          style={{ backgroundImage: `url("${imageUrl}")` }}
+          // Card-sized rendition (auto format/quality) — grids never pull
+          // the full upload; detail views use the original elsewhere.
+          style={{ backgroundImage: `url("${thumbUrl(imageUrl, 640)}")` }}
         />
       ) : null}
       {/* soft light + vignette so flat surfaces read as printed/photographed */}
@@ -108,7 +111,7 @@ export function PosterArt({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={imageUrl}
+        src={thumbUrl(imageUrl, 900)}
         alt={`Poster: ${title}`}
         draggable={false}
         className={cn(

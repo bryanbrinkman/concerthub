@@ -31,5 +31,10 @@ export function verifyAdminPassword(password: string): boolean {
 export async function isAdmin(): Promise<boolean> {
   if (!adminEnabled()) return false;
   const store = await cookies();
-  return store.get(ADMIN_COOKIE)?.value === adminToken();
+  const presented = Buffer.from(store.get(ADMIN_COOKIE)?.value ?? "");
+  const expected = Buffer.from(adminToken());
+  return (
+    presented.length === expected.length &&
+    timingSafeEqual(presented, expected)
+  );
 }

@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
 import { currentUserId } from "@/auth";
+import { track } from "@/lib/analytics";
 import { getDb } from "@/lib/db";
 import { importPageForUser } from "@/lib/import";
+import { badContentType, isJsonRequest } from "@/lib/request-guard";
 
 export const maxDuration = 60;
 
@@ -13,6 +15,7 @@ export const maxDuration = 60;
  * loops pages and renders live progress.
  */
 export async function POST(request: Request) {
+  if (!isJsonRequest(request)) return badContentType();
   const userId = await currentUserId();
   const db = getDb();
   if (!userId || !db) {
@@ -38,6 +41,11 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
+
+  // One import event per run (page 1), not per page; imported shows
+  // also count as the first-concert milestone.
+  if (page === 1) await track(db, userId, "setlistfm_import");
+  if (result.imported > 0) await track(db, userId, "first_concert");
 
   revalidatePath("/", "layout");
   return NextResponse.json(result);

@@ -27,6 +27,7 @@ import { formatShortDate } from "@/lib/utils";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { JsonLd } from "@/components/json-ld";
+import { thumbUrl } from "@/lib/img";
 
 /**
  * Public homepage — premium record-store editorial: a clear promise, a
@@ -257,7 +258,7 @@ export default async function HomePage() {
                 {/* First few are the homepage LCP — load them eagerly. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={poster.imageUrl}
+                  src={thumbUrl(poster.imageUrl, 640)}
                   alt={`${poster.artistName ?? "Concert poster"} — art by ${poster.designer}`}
                   loading={index < 4 ? "eager" : "lazy"}
                   decoding="async"
@@ -386,7 +387,7 @@ export default async function HomePage() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={thumb.imageUrl}
+                      src={thumbUrl(thumb.imageUrl, 220)}
                       alt=""
                       loading="lazy"
                       decoding="async"
@@ -423,7 +424,7 @@ export default async function HomePage() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={thumb.imageUrl}
+                      src={thumbUrl(thumb.imageUrl, 220)}
                       alt=""
                       loading="lazy"
                       decoding="async"

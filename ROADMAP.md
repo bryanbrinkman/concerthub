@@ -307,6 +307,31 @@ analysis matches; per-field accept-all.
 - Scale-up path (not needed at current size): pg_trgm GIN indexes and
   SQL-side similarity once tables outgrow in-process scoring.
 
+### Phase 2.99 — Admin, analytics, security & performance  ✅ (shipped; migration 0026)
+- Admin growth dashboard: users / active-30d / posters / concerts /
+  verified artists / contributions / pending moderation / duplicates /
+  reports / missing metadata / AI cost, + activation & retention funnel.
+- Privacy-conscious product analytics (product_event, 0026): milestone
+  events once per user, repeatable events, 7/30-day returns via
+  user_pref.last_seen_at — no IP/UA/referrer/payload columns by design.
+- Security audit (docs/security-audit.md): JSON-LD escaping, timing-safe
+  admin check, JSON content-type CSRF guard on cookie-authed APIs,
+  allowlisted+capped /api/track; ownership predicates verified across
+  every action file.
+- Performance: hot-join indexes (0026), Cloudinary sized renditions on
+  all grids, /posters pagination (60/page after filters).
+- Rewind: /rewind (own, year picker, share) + /u/[id]/rewind/[year]
+  (public, timeline-visibility-gated) from real records only.
+- "I have this print / I want it" on others' records → own copy with
+  catalog facts only → edit form.
+- Tests: npm test (node:test + tsx) for paths/search/seo/normalize/img.
+- Docs: CHANGELOG.md, security audit, README deploy instructions,
+  .env.example now covers ANTHROPIC_API_KEY + CRON_SECRET.
+- Known follow-ups: signed Cloudinary uploads (unsigned preset is an
+  accepted, console-mitigated risk), login throttling via WAF or a
+  DB-backed counter, role-based admin before a second administrator,
+  npm audit in CI.
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,

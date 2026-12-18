@@ -13,6 +13,7 @@ import { StateBadge } from "@/components/state-badge";
 import { EmptyState } from "@/components/empty-state";
 import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
+import { thumbUrl } from "@/lib/img";
 
 export const metadata = routeMetadata({
   title: "Concert Posters — The Community Archive | Concert Collect",
@@ -46,9 +47,10 @@ export default async function PostersPage({
     year?: string;
     status?: string;
     layout?: string;
+    page?: string;
   }>;
 }) {
-  const { q, year, status, layout } = await searchParams;
+  const { q, year, status, layout, page } = await searchParams;
   const masonry = layout === "masonry";
   // Layout toggle links preserve the active filters.
   const baseParams = new URLSearchParams();
@@ -87,7 +89,7 @@ export default async function PostersPage({
         .leftJoin(t.artists, eq(t.shows.artistId, t.artists.id))
         .leftJoin(t.venues, eq(t.shows.venueId, t.venues.id))
         .orderBy(desc(t.posters.year))
-        .limit(300);
+        .limit(2000);
       posters = rows.map((row) => ({
         id: row.id,
         title: row.title,
@@ -130,6 +132,21 @@ export default async function PostersPage({
   if (status && ["want", "trade", "sell"].includes(status)) {
     posters = posters.filter((p) => p.state === status);
   }
+
+  // Pagination AFTER filters so every page is full. 60 keeps the grid
+  // fast on phones; prev/next are plain links (crawlable, no JS).
+  const PER_PAGE = 60;
+  const pageNum = Math.max(1, Number(page) || 1);
+  const pageCount = Math.max(1, Math.ceil(posters.length / PER_PAGE));
+  const current = Math.min(pageNum, pageCount);
+  const paged = posters.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams(baseParams);
+    if (layout) p.set("layout", layout);
+    if (n > 1) p.set("page", String(n));
+    const qs = p.toString();
+    return `/posters${qs ? `?${qs}` : ""}`;
+  };
 
   return (
     <div>
@@ -229,7 +246,7 @@ export default async function PostersPage({
               : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
           }
         >
-          {posters.map((poster) => (
+          {paged.map((poster) => (
             <Link
               key={poster.id}
               href={posterPath(poster.id, poster)}
@@ -238,7 +255,7 @@ export default async function PostersPage({
               {poster.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={poster.imageUrl}
+                  src={thumbUrl(poster.imageUrl, 560)}
                   alt={`${poster.title} — art by ${poster.designer}`}
                   loading="lazy"
                   decoding="async"
@@ -282,6 +299,33 @@ export default async function PostersPage({
           ))}
         </div>
       )}
+
+      {pageCount > 1 ? (
+        <nav
+          aria-label="Pagination"
+          className="mt-6 flex items-center justify-center gap-3 text-sm"
+        >
+          {current > 1 ? (
+            <Link
+              href={pageHref(current - 1)}
+              className="rounded-lg border border-border px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              ← Newer
+            </Link>
+          ) : null}
+          <span className="text-xs text-muted-foreground">
+            Page {current} of {pageCount} · {posters.length} prints
+          </span>
+          {current < pageCount ? (
+            <Link
+              href={pageHref(current + 1)}
+              className="rounded-lg border border-border px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Older →
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
     </div>
   );
 }

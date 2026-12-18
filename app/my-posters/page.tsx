@@ -189,7 +189,11 @@ export default async function MyPostersPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {archive.userId ? (
-              <ShareButton path={`/u/${archive.userId}`} label="Share" />
+              <ShareButton
+                path={`/u/${archive.userId}`}
+                label="Share"
+                trackEvent="profile_shared"
+              />
             ) : null}
             <Button asChild>
               <Link href="/add/poster">

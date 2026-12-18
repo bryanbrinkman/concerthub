@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { WorldMap } from "@/components/world-map";
+import { thumbUrl } from "@/lib/img";
 
 export const metadata = { title: "Explore" };
 
@@ -144,7 +145,7 @@ export default async function ExplorePage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             key={thumb}
-                            src={thumb}
+                            src={thumbUrl(thumb, 220)}
                             alt=""
                             loading="lazy"
                             className="h-20 w-14 rounded-md border border-white/10 bg-black/40 object-contain"

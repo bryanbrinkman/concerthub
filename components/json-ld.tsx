@@ -3,6 +3,13 @@
  * server-rendered HTML, so crawlers read structured data without running
  * any JavaScript.
  */
+/** JSON.stringify leaves `<` intact, so a user-supplied title containing
+ * `</script>` could otherwise break out of the tag. Escaping `<` as
+ * \u003c is valid JSON and neutralizes it (what Next/React do for their
+ * own serialized payloads). */
+const safeJson = (value: unknown): string =>
+  JSON.stringify(value).replace(/</g, "\\u003c");
+
 export function JsonLd({
   data,
 }: {
@@ -15,8 +22,9 @@ export function JsonLd({
         <script
           key={index}
           type="application/ld+json"
-          // Server-rendered; content is our own structured data.
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }}
+          // Server-rendered; values include user-contributed record
+          // fields, so they're escaped against script breakout above.
+          dangerouslySetInnerHTML={{ __html: safeJson(item) }}
         />
       ))}
     </>

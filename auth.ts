@@ -84,6 +84,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   trustHost: true,
+  events: {
+    // OAuth signups go through the adapter; credentials signups are
+    // tracked in signUpAction. Both land as one milestone row.
+    async createUser({ user }) {
+      if (db && user.id) {
+        const { track } = await import("@/lib/analytics");
+        await track(db, user.id, "account_created");
+      }
+    },
+  },
   callbacks: {
     jwt({ token, user }) {
       if (user?.id) token.sub = user.id;

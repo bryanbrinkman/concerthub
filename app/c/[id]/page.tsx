@@ -6,6 +6,7 @@ import { Library } from "lucide-react";
 import { getPublicCollection } from "@/lib/public";
 import { itemListJsonLd, routeMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
+import { thumbUrl } from "@/lib/img";
 
 export async function generateMetadata({
   params,
@@ -79,7 +80,7 @@ export default async function PublicCollectionPage({
               {poster.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={poster.imageUrl}
+                  src={thumbUrl(poster.imageUrl, 480)}
                   alt={`${poster.title} — poster art by ${poster.designer}`}
                   loading="lazy"
                   className="aspect-[3/4] w-full rounded-lg border border-white/10 bg-black/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"

@@ -153,13 +153,32 @@ the show hero, the Poster/Print Details card, and the Posters page; the
 "View on Expresso Beans" buttons deep-link to the item. Pages are cached for
 a week. A hand-set `imageUrl` on a poster always wins over scraped imagery.
 
-TODO(api): EB market data (avg/last sale, have/want counts); a ⌘K command
-palette for the sidebar Search stub.
+## Testing
 
-## Roadmap notes
+```bash
+npm test          # unit tests (node:test via tsx): slugs, search, SEO, normalization
+npx tsc --noEmit  # type check
+npm run build     # production build (also run in CI-style verification)
+npm run db:audit  # dry-run data-integrity scan against the live database
+```
 
-- Auth + per-user archives (everything is currently a single mock user)
-- Real uploads for ephemera/photos
-- Artist and venue detail pages
-- Making the action buttons (Add memory, Add to collection, Upload
-  ephemera, I was there) actually persist data
+## Deployment (Vercel + Neon)
+
+1. **Database**: create a Neon Postgres database and set `DATABASE_URL` in
+   Vercel (Production + Preview). Run the SQL files in `drizzle/` **in
+   order** in the Neon SQL editor — they are idempotent and additive, so
+   re-running is safe. The app degrades gracefully while a migration is
+   pending (features that need it stay hidden).
+2. **Auth**: set `AUTH_SECRET` (`npx auth secret`). Optional Google login
+   via `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET`.
+3. **Everything else is optional** and feature-flagged by its env var —
+   see `.env.example` for the full annotated list (Cloudinary uploads,
+   setlist.fm, AI cataloging, email digests, eBay comps, admin password).
+4. **Deploy**: push to the production branch; Vercel builds and deploys.
+   `vercel.json` defines the digest crons (need `CRON_SECRET`).
+5. **Admin**: set `ADMIN_PASSWORD`, then visit `/admin` for growth
+   metrics, activation/retention analytics, moderation queues, and the
+   data-integrity merge tools.
+
+Security notes live in `docs/security-audit.md`; release history in
+`CHANGELOG.md`; the forward plan in `ROADMAP.md`.
