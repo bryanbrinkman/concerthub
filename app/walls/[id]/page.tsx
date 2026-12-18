@@ -10,12 +10,6 @@ import { GalleryWall, type WallPosterItem } from "@/components/gallery-wall";
 
 export const dynamic = "force-dynamic";
 
-/** Share-by-link page — never advertised to crawlers. */
-export const metadata: Metadata = {
-  title: "Poster wall",
-  robots: { index: false, follow: false },
-};
-
 /**
  * A shared wall arrangement — the public URL for one named gallery wall
  * (the default wall lives on the collector's profile). Read-only; only
@@ -62,13 +56,16 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  // Share-by-link page — never advertised to crawlers.
+  const robots = { index: false, follow: false };
   const data = await loadWall(id);
-  if (!data) return { title: "Gallery wall" };
+  if (!data) return { title: "Gallery wall", robots };
   const title = `${data.wall.name} — ${data.wall.ownerName ?? "a collector"}'s wall`;
   return {
     title,
     description: `A concert-poster gallery wall on Concert Collect.`,
     openGraph: { title, type: "website" },
+    robots,
   };
 }
 

@@ -16,10 +16,13 @@ test("canonical builds absolute URLs", () => {
   assert.equal(canonical("posters/x"), "https://concertcollect.com/posters/x");
 });
 
-test("locationLine skips blanks and duplicate country", () => {
+test("locationLine skips blanks and a country equal to the region", () => {
   assert.equal(locationLine("Omaha", "NE", "USA"), "Omaha, NE, USA");
   assert.equal(locationLine("Omaha", undefined, undefined), "Omaha");
-  assert.equal(locationLine("Berlin", "Berlin", "Berlin"), "Berlin");
+  // Only country-vs-region dedupes (e.g. "Berlin, Berlin" is the real
+  // city-state spelling; the country is the duplicate to drop).
+  assert.equal(locationLine("Berlin", "Berlin", "Berlin"), "Berlin, Berlin");
+  assert.equal(locationLine("London", undefined, "UK"), "London, UK");
 });
 
 test("metaDatePhrase renders single days and ranges", () => {
