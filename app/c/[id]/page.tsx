@@ -23,6 +23,9 @@ export async function generateMetadata({
       `${collection.ownerName}'s "${collection.name}" collection on Concert Collect — ${count} concert poster${count === 1 ? "" : "s"}.`,
     path: `/c/${id}`,
     image: collection.posters.find((p) => p.imageUrl)?.imageUrl,
+    // Share-by-link page: viewable by anyone with the URL, but never
+    // advertised to crawlers (collections have no public-listing opt-in).
+    noindex: true,
   });
 }
 

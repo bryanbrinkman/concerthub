@@ -5,6 +5,7 @@ import type { PublicVenue } from "@/lib/public";
 import { GradientArt } from "@/components/gradient-art";
 import { Badge } from "@/components/ui/badge";
 import { JsonLd } from "@/components/json-ld";
+import { venuePath } from "@/lib/paths";
 import { breadcrumbJsonLd, venueJsonLd } from "@/lib/seo";
 
 /**
@@ -13,7 +14,7 @@ import { breadcrumbJsonLd, venueJsonLd } from "@/lib/seo";
  * databases instead of 404-ing.
  */
 export function PublicVenueView({ venue }: { venue: PublicVenue }) {
-  const path = `/venues/${venue.id}`;
+  const path = venuePath(venue.id, venue);
   return (
     <div className="space-y-6">
       <JsonLd

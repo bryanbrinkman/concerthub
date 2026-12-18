@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarDays, Heart, MapPin } from "lucide-react";
 
 import type { Artist, Show, Tour, Venue } from "@/lib/types";
+import { showPath } from "@/lib/paths";
 import { formatShortDate, formatShowDate, parseTicketStub } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { PosterArt } from "@/components/gradient-art";
@@ -34,7 +35,12 @@ export function ShowCard({
   const heading = title ?? artist?.name ?? "Unknown artist";
   return (
     <Link
-      href={`/shows/${show.id}`}
+      href={showPath(show.id, {
+        name: show.name,
+        artistName: artist?.name,
+        venueName: venue?.name,
+        date: show.date,
+      })}
       className="group block overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-white/20"
     >
       <div className="p-2.5 pb-0">

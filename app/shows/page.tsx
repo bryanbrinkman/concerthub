@@ -4,6 +4,7 @@ import { desc, eq, sql } from "drizzle-orm";
 
 import { getArchive } from "@/lib/archive";
 import { getDb } from "@/lib/db";
+import { posterPath, showPath } from "@/lib/paths";
 import * as t from "@/lib/db/schema";
 import type { GradientKey } from "@/lib/types";
 import { formatShortDate, formatShowDate } from "@/lib/utils";
@@ -13,8 +14,15 @@ import { PageHeader } from "@/components/page-header";
 import { PosterArt } from "@/components/gradient-art";
 import { TicketArt } from "@/components/ticket-art";
 import { EmptyState } from "@/components/empty-state";
+import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 
-export const metadata = { title: "Shows" };
+export const metadata = routeMetadata({
+  title: "Show Database — Documented Concerts | Concert Collect",
+  description:
+    "Browse documented concerts in the Concert Collect archive — every show with posters, photos, memories, or ticket stubs from the live music community.",
+  path: "/shows",
+});
 
 /**
  * The public show database: canonical shows that have artifacts (posters,
@@ -162,6 +170,16 @@ export default async function ShowsPage({
 
   return (
     <div>
+      <JsonLd
+        data={[
+          collectionPageJsonLd({
+            name: "Documented concerts on Concert Collect",
+            description:
+              "Concerts documented with posters, photos, memories, and ticket stubs by the Concert Collect community.",
+            path: "/shows",
+          }),
+        ]}
+      />
       <PageHeader
         title="Show Database"
         subtitle="Every documented night — shows with posters, photos, memories, or ephemera from the community. Your full personal list lives in My Shows."
@@ -199,10 +217,19 @@ export default async function ShowsPage({
       ) : (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-4">
           {rows.map((show) => {
+            const slugged = showPath(show.id, {
+              name: show.title,
+              venueName: show.venueName,
+              date: show.date,
+            });
             const href = myShowIds.has(show.id)
-              ? `/shows/${show.id}`
+              ? slugged
               : show.posterId
-                ? `/posters/${show.posterId}`
+                ? posterPath(show.posterId, {
+                    title: show.title,
+                    venueName: show.venueName,
+                    year: Number(show.date?.slice(0, 4)) || undefined,
+                  })
                 : undefined;
             const art = show.posterImage ? (
               <PosterArt

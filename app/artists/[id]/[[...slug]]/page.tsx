@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronLeft, MapPin } from "lucide-react";
 
 import {
@@ -19,6 +19,7 @@ import { ShowCard } from "@/components/show-card";
 import { JsonLd } from "@/components/json-ld";
 import { PublicArtistView } from "@/components/public-artist-view";
 import { getPublicArtist } from "@/lib/public";
+import { artistPath, artistSlug, givenSlug, posterPath } from "@/lib/paths";
 import { breadcrumbJsonLd, musicGroupJsonLd, routeMetadata } from "@/lib/seo";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
@@ -27,7 +28,7 @@ import { currentUserId } from "@/auth";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
 }) {
   const { id } = await params;
   const artist = await getPublicArtist(id);
@@ -35,23 +36,31 @@ export async function generateMetadata({
   return routeMetadata({
     title: `${artist.name} — Concerts, Posters & Show History | Concert Collect`,
     description: `Explore ${artist.name}'s concert history, posters, and posterography${artist.hometown ? ` — from ${artist.hometown}` : ""} on Concert Collect.`,
-    path: `/artists/${id}`,
+    path: artistPath(id, artist.name),
   });
 }
 
 export default async function ArtistDetailPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
 }) {
-  const { id } = await params;
+  const { id, slug } = await params;
+  const redirectToCanonical = (name: string) => {
+    const canonicalSlug = artistSlug(name);
+    if (canonicalSlug && givenSlug(slug) !== canonicalSlug) {
+      permanentRedirect(`/artists/${id}/${canonicalSlug}`);
+    }
+  };
   const archive = await getArchive();
   const artist = findArtist(archive, id);
   if (!artist) {
     const publicArtist = await getPublicArtist(id);
     if (!publicArtist) notFound();
+    redirectToCanonical(publicArtist.name);
     return <PublicArtistView artist={publicArtist} />;
   }
+  redirectToCanonical(artist.name);
 
   const shows = showsByArtist(archive, artist.id);
   const attended = shows.filter((s) => s.attended);
@@ -93,10 +102,10 @@ export default async function ArtistDetailPage({
     <div className="space-y-6">
       <JsonLd
         data={[
-          musicGroupJsonLd(artist.name, `/artists/${artist.id}`),
+          musicGroupJsonLd(artist.name, artistPath(artist.id, artist.name)),
           breadcrumbJsonLd([
             { name: "Artists", path: "/artists" },
-            { name: artist.name, path: `/artists/${artist.id}` },
+            { name: artist.name, path: artistPath(artist.id, artist.name) },
           ]),
         ]}
       />
@@ -165,7 +174,7 @@ export default async function ArtistDetailPage({
                   </span>
                 ) : (
                   <span className="text-emerald-400">
-                    Complete for all known shows
+                    Every tracked show here has a poster
                   </span>
                 )}
               </p>
@@ -189,7 +198,11 @@ export default async function ArtistDetailPage({
                 {headlinePosters.map((poster) => (
                   <Link
                     key={poster.id}
-                    href={`/posters/${poster.id}`}
+                    href={posterPath(poster.id, {
+                      title: poster.title,
+                      artistName: artist.name,
+                      year: poster.year,
+                    })}
                     className="group block"
                   >
                     {poster.imageUrl ? (
@@ -227,7 +240,11 @@ export default async function ArtistDetailPage({
                   {appearancePosters.map((poster) => (
                     <Link
                       key={poster.id}
-                      href={`/posters/${poster.id}`}
+                      href={posterPath(poster.id, {
+                        title: poster.title,
+                        artistName: artist.name,
+                        year: poster.year,
+                      })}
                       className="group relative block"
                     >
                       {poster.imageUrl ? (

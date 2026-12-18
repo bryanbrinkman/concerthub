@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { BadgeCheck, ChevronLeft, Globe } from "lucide-react";
 
 import { getPosterArtistBySlug } from "@/lib/public";
+import { posterPath } from "@/lib/paths";
 import { getDb, type Db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { displayHost, formatShortDate } from "@/lib/utils";
@@ -90,7 +91,7 @@ export default async function PosterArtistPage({
           personJsonLd(artist.name, path),
           itemListJsonLd(
             `Concert posters by ${artist.name}`,
-            artist.works.map((w) => ({ name: w.title, path: `/posters/${w.id}` })),
+            artist.works.map((w) => ({ name: w.title, path: posterPath(w.id, w) })),
           ),
           breadcrumbJsonLd([
             { name: "Poster Artists", path: "/poster-artists" },
@@ -229,7 +230,7 @@ export default async function PosterArtistPage({
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {artist.works.map((work) => (
-          <Link key={work.id} href={`/posters/${work.id}`} className="group block">
+          <Link key={work.id} href={posterPath(work.id, work)} className="group block">
             {work.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img

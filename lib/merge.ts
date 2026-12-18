@@ -233,6 +233,27 @@ export async function mergeArtists(
     .from(t.artists)
     .where(eq(t.artists.id, keepId));
   if (!keep) return;
+  const [drop] = await db
+    .select({ name: t.artists.name })
+    .from(t.artists)
+    .where(eq(t.artists.id, dropId));
+
+  // Keep the dropped spelling as an alias (0025) so search and future
+  // imports still resolve it to the canonical performer.
+  await tryRun(() =>
+    db
+      .update(t.artistAliases)
+      .set({ artistId: keepId })
+      .where(eq(t.artistAliases.artistId, dropId)),
+  );
+  if (drop?.name) {
+    await tryRun(() =>
+      db
+        .insert(t.artistAliases)
+        .values({ artistId: keepId, alias: drop.name })
+        .onConflictDoNothing(),
+    );
+  }
 
   await db
     .update(t.shows)

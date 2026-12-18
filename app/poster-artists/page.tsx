@@ -7,7 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
-import { routeMetadata } from "@/lib/seo";
+import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 
 export const metadata = routeMetadata({
   title: "Poster Artists — Concert Poster Designers | Concert Collect",
@@ -34,6 +35,16 @@ export default async function PosterArtistsPage({
 
   return (
     <div>
+      <JsonLd
+        data={[
+          collectionPageJsonLd({
+            name: "Poster artists on Concert Collect",
+            description:
+              "The designers behind concert posters in the Concert Collect archive, each with their documented body of work.",
+            path: "/poster-artists",
+          }),
+        ]}
+      />
       <PageHeader
         title="Poster Artists"
         subtitle="The designers behind the prints — click through for a poster artist's full body of work."

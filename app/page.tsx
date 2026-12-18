@@ -22,6 +22,7 @@ import {
 } from "@/lib/archive";
 import { getExploreData, type ExplorePoster } from "@/lib/explore";
 import { getHomeData } from "@/lib/home";
+import { artistPath, posterPath, showPath } from "@/lib/paths";
 import { formatShortDate } from "@/lib/utils";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
@@ -250,7 +251,7 @@ export default async function HomePage() {
             {wall.map((poster, index) => (
               <Link
                 key={poster.id}
-                href={`/posters/${poster.id}`}
+                href={posterPath(poster.id, poster)}
                 className="group relative block h-56 shrink-0 snap-start overflow-hidden rounded-md border border-white/[0.06] sm:h-64 lg:h-72"
               >
                 {/* First few are the homepage LCP — load them eagerly. */}
@@ -330,7 +331,11 @@ export default async function HomePage() {
             {home.onThisDay.map((show) => (
               <Link
                 key={show.id}
-                href={`/shows/${show.id}`}
+                href={showPath(show.id, {
+                  name: show.label,
+                  venueName: show.venueName,
+                  date: show.date,
+                })}
                 className="rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:border-white/20"
               >
                 <p className="truncate text-sm font-medium">{show.label}</p>
@@ -479,7 +484,7 @@ export default async function HomePage() {
                 {home.popularPerformers.map((performer) => (
                   <Link
                     key={performer.id}
-                    href={`/artists/${performer.id}`}
+                    href={artistPath(performer.id, performer.name)}
                     className="rounded-full border border-border bg-card px-3.5 py-2 text-sm transition-colors hover:border-white/25"
                   >
                     {performer.name}
@@ -498,7 +503,11 @@ export default async function HomePage() {
                 {home.recentShows.map((show) => (
                   <li key={show.id}>
                     <Link
-                      href={`/shows/${show.id}`}
+                      href={showPath(show.id, {
+                        name: show.label,
+                        venueName: show.venueName,
+                        date: show.date,
+                      })}
                       className="flex items-baseline justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:border-white/20"
                     >
                       <span className="min-w-0 truncate text-sm font-medium">

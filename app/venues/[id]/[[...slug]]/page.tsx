@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronLeft, MapPin, Users } from "lucide-react";
 
 import {
@@ -18,6 +18,7 @@ import { ShowCard } from "@/components/show-card";
 import { JsonLd } from "@/components/json-ld";
 import { PublicVenueView } from "@/components/public-venue-view";
 import { getPublicVenue } from "@/lib/public";
+import { givenSlug, venuePath, venueSlug } from "@/lib/paths";
 import { breadcrumbJsonLd, locationLine, routeMetadata, venueJsonLd } from "@/lib/seo";
 import { FollowButton } from "@/components/follow-button";
 import { viewerFollows } from "@/lib/viewer-follows";
@@ -26,7 +27,7 @@ import { currentUserId } from "@/auth";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
 }) {
   const { id } = await params;
   const venue = await getPublicVenue(id);
@@ -35,23 +36,31 @@ export async function generateMetadata({
   return routeMetadata({
     title: `${venue.name} Concert History & Posters | Concert Collect`,
     description: `Explore concert history and posters from ${venue.name}${where ? ` in ${where}` : ""} on Concert Collect.`,
-    path: `/venues/${id}`,
+    path: venuePath(id, venue),
   });
 }
 
 export default async function VenueDetailPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
 }) {
-  const { id } = await params;
+  const { id, slug } = await params;
+  const redirectToCanonical = (v: { name: string; city?: string }) => {
+    const canonicalSlug = venueSlug(v);
+    if (canonicalSlug && givenSlug(slug) !== canonicalSlug) {
+      permanentRedirect(`/venues/${id}/${canonicalSlug}`);
+    }
+  };
   const archive = await getArchive();
   const venue = findVenue(archive, id);
   if (!venue) {
     const publicVenue = await getPublicVenue(id);
     if (!publicVenue) notFound();
+    redirectToCanonical(publicVenue);
     return <PublicVenueView venue={publicVenue} />;
   }
+  redirectToCanonical(venue);
 
   const shows = showsByVenue(archive, venue.id);
   const attended = shows.filter((s) => s.attended);
@@ -85,14 +94,14 @@ export default async function VenueDetailPage({
         data={[
           venueJsonLd({
             name: venue.name,
-            path: `/venues/${venue.id}`,
+            path: venuePath(venue.id, venue),
             city: venue.city,
             region: venue.region,
             country: venue.country,
           }),
           breadcrumbJsonLd([
             { name: "Venues", path: "/venues" },
-            { name: venue.name, path: `/venues/${venue.id}` },
+            { name: venue.name, path: venuePath(venue.id, venue) },
           ]),
         ]}
       />

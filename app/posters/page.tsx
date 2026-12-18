@@ -4,14 +4,22 @@ import { desc, eq } from "drizzle-orm";
 
 import { getArchive, posterState } from "@/lib/archive";
 import { getDb } from "@/lib/db";
+import { posterPath } from "@/lib/paths";
 import * as t from "@/lib/db/schema";
 import { formatShortDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { StateBadge } from "@/components/state-badge";
 import { EmptyState } from "@/components/empty-state";
+import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 
-export const metadata = { title: "Posters" };
+export const metadata = routeMetadata({
+  title: "Concert Posters — The Community Archive | Concert Collect",
+  description:
+    "Browse every concert poster cataloged by the Concert Collect community — gig posters, screen prints, editions, and variants, connected to the shows they're from.",
+  path: "/posters",
+});
 
 interface WallPoster {
   id: string;
@@ -125,6 +133,16 @@ export default async function PostersPage({
 
   return (
     <div>
+      <JsonLd
+        data={[
+          collectionPageJsonLd({
+            name: "Concert posters on Concert Collect",
+            description:
+              "Concert posters cataloged by the Concert Collect community — prints, editions, and variants connected to real shows.",
+            path: "/posters",
+          }),
+        ]}
+      />
       <PageHeader
         title="Poster Database"
         subtitle="Every print cataloged by the community — the visual record of live music. Your own flat file lives in My Posters."
@@ -214,7 +232,7 @@ export default async function PostersPage({
           {posters.map((poster) => (
             <Link
               key={poster.id}
-              href={`/posters/${poster.id}`}
+              href={posterPath(poster.id, poster)}
               className="group block"
             >
               {poster.imageUrl ? (

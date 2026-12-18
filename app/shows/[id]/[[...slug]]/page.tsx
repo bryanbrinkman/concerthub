@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   ChevronLeft,
   Heart,
@@ -59,6 +59,7 @@ import { PosterStatusCard } from "@/components/poster-status-card";
 import { ReportFlag } from "@/components/report-flag";
 import { WhoWasThere } from "@/components/who-was-there";
 import { getPublicShow } from "@/lib/public";
+import { givenSlug, showPath, showSlug } from "@/lib/paths";
 import { isFestival as isFestivalEvent } from "@/lib/billing";
 import {
   breadcrumbJsonLd,
@@ -99,7 +100,12 @@ export async function generateMetadata({
   return routeMetadata({
     title: `${metaTitle} | Concert Collect`,
     description,
-    path: `/shows/${id}`,
+    path: showPath(id, {
+      name: show.name,
+      artistName: show.primaryArtistName,
+      venueName: show.venueName,
+      date: show.date,
+    }),
     image: show.posterImage,
   });
 }
@@ -108,11 +114,20 @@ export default async function ShowDetailPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
   searchParams: Promise<{ saved?: string }>;
 }) {
-  const { id } = await params;
+  const { id, slug } = await params;
   const { saved } = await searchParams;
+  // Permanent redirect to the slugged canonical URL once the record's
+  // fields are known; ?saved= (the memory nudge) survives the hop.
+  const redirectToCanonical = (canonicalSlug: string) => {
+    if (canonicalSlug && givenSlug(slug) !== canonicalSlug) {
+      permanentRedirect(
+        `/shows/${id}/${canonicalSlug}${saved ? "?saved=1" : ""}`,
+      );
+    }
+  };
   const archive = await getArchive();
   const show = findShow(archive, id);
   if (!show) {
@@ -121,6 +136,14 @@ export default async function ShowDetailPage({
     // including the real setlist so it's viewable by all.
     const publicShow = await getPublicShow(id);
     if (!publicShow) notFound();
+    redirectToCanonical(
+      showSlug({
+        name: publicShow.name,
+        artistName: publicShow.primaryArtistName,
+        venueName: publicShow.venueName,
+        date: publicShow.date,
+      }),
+    );
     const publicSetlist = await resolveSetlist(
       {
         id: publicShow.id,
@@ -213,6 +236,14 @@ export default async function ShowDetailPage({
 
   const artist = findArtist(archive, show.artistId);
   const venue = findVenue(archive, show.venueId);
+  redirectToCanonical(
+    showSlug({
+      name: show.name,
+      artistName: artist?.name,
+      venueName: venue?.name,
+      date: show.date,
+    }),
+  );
   const tour = show.tourId ? findTour(archive, show.tourId) : undefined;
   const displayTitle = showTitleFor(archive, show);
   const lineup = lineupFor(archive, show);
@@ -363,7 +394,12 @@ export default async function ShowDetailPage({
         data={[
           showJsonLd({
             title: displayTitle,
-            path: `/shows/${show.id}`,
+            path: showPath(show.id, {
+              name: show.name,
+              artistName: artist?.name,
+              venueName: venue?.name,
+              date: show.date,
+            }),
             date: show.date,
             endDate: show.endDate,
             isFestival: isFestivalEvent(show),
@@ -376,7 +412,15 @@ export default async function ShowDetailPage({
           }),
           breadcrumbJsonLd([
             { name: "Shows", path: "/shows" },
-            { name: displayTitle, path: `/shows/${show.id}` },
+            {
+              name: displayTitle,
+              path: showPath(show.id, {
+                name: show.name,
+                artistName: artist?.name,
+                venueName: venue?.name,
+                date: show.date,
+              }),
+            },
           ]),
         ]}
       />

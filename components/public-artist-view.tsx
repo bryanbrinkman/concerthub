@@ -5,6 +5,7 @@ import type { PublicArtist } from "@/lib/public";
 import { GradientArt } from "@/components/gradient-art";
 import { Badge } from "@/components/ui/badge";
 import { JsonLd } from "@/components/json-ld";
+import { artistPath } from "@/lib/paths";
 import { breadcrumbJsonLd, musicGroupJsonLd } from "@/lib/seo";
 
 /**
@@ -13,7 +14,7 @@ import { breadcrumbJsonLd, musicGroupJsonLd } from "@/lib/seo";
  * links into the public show database rather than 404-ing.
  */
 export function PublicArtistView({ artist }: { artist: PublicArtist }) {
-  const path = `/artists/${artist.id}`;
+  const path = artistPath(artist.id, artist.name);
   return (
     <div className="space-y-6">
       <JsonLd

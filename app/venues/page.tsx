@@ -2,10 +2,12 @@ import Link from "next/link";
 import { MapPin, Search, Users } from "lucide-react";
 
 import { listPublicVenues } from "@/lib/public";
+import { venuePath } from "@/lib/paths";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
-import { routeMetadata } from "@/lib/seo";
+import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 
 export const metadata = routeMetadata({
   title: "Venues — Concert History & Posters | Concert Collect",
@@ -34,6 +36,17 @@ export default async function VenuesPage({
 
   return (
     <div>
+      <JsonLd
+        data={[
+          collectionPageJsonLd({
+            name: "Venues on Concert Collect",
+            description:
+              "Venues documented in the Concert Collect archive, with their concert history and posters.",
+            path: "/venues",
+            numberOfItems: all.length,
+          }),
+        ]}
+      />
       <PageHeader
         title="Venues"
         subtitle="Rooms, sheds, and amphitheatres documented in the archive."
@@ -78,7 +91,7 @@ export default async function VenuesPage({
           {venues.map((venue) => (
             <Link
               key={venue.id}
-              href={`/venues/${venue.id}`}
+              href={venuePath(venue.id, venue)}
               title={`${venue.name} — ${venue.showCount} documented show${venue.showCount === 1 ? "" : "s"}`}
               className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:border-white/20 hover:bg-white/[0.03]"
             >

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Search, Users } from "lucide-react";
 
 import { listPublicArtists } from "@/lib/public";
+import { artistPath } from "@/lib/paths";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
-import { routeMetadata } from "@/lib/seo";
+import { collectionPageJsonLd, routeMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 
 export const metadata = routeMetadata({
   title: "Performers — Concert Posters & Show History | Concert Collect",
@@ -34,6 +36,17 @@ export default async function ArtistsPage({
 
   return (
     <div>
+      <JsonLd
+        data={[
+          collectionPageJsonLd({
+            name: "Performers on Concert Collect",
+            description:
+              "Performers documented in the Concert Collect archive, with their shows and posters.",
+            path: "/artists",
+            numberOfItems: all.length,
+          }),
+        ]}
+      />
       <PageHeader
         title="Performers"
         subtitle="Everyone documented in the archive — headliners, support, and festival acts alike."
@@ -79,7 +92,7 @@ export default async function ArtistsPage({
           {artists.map((artist) => (
             <Link
               key={artist.id}
-              href={`/artists/${artist.id}`}
+              href={artistPath(artist.id, artist.name)}
               title={`${artist.name} — ${artist.showCount} documented show${artist.showCount === 1 ? "" : "s"}`}
               className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:border-white/20 hover:bg-white/[0.03]"
             >

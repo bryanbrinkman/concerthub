@@ -10,6 +10,12 @@ import { GalleryWall, type WallPosterItem } from "@/components/gallery-wall";
 
 export const dynamic = "force-dynamic";
 
+/** Share-by-link page — never advertised to crawlers. */
+export const metadata: Metadata = {
+  title: "Poster wall",
+  robots: { index: false, follow: false },
+};
+
 /**
  * A shared wall arrangement — the public URL for one named gallery wall
  * (the default wall lives on the collector's profile). Read-only; only

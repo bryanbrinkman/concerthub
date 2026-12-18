@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, MapPin } from "lucide-react";
 
 import type { GradientKey, Setlist } from "@/lib/types";
 import type { PublicShow } from "@/lib/public";
+import { artistPath, posterPath, showPath, venuePath } from "@/lib/paths";
 import { BILLING_ROLE_LABELS } from "@/lib/billing";
 import { formatDateRange, formatShowDate } from "@/lib/utils";
 import {
@@ -42,7 +43,12 @@ export function PublicShowView({
   const dateLabel = show.endDate
     ? formatDateRange(show.date, show.endDate)
     : formatShowDate(show.date);
-  const path = `/shows/${show.id}`;
+  const path = showPath(show.id, {
+    name: show.name,
+    artistName: show.primaryArtistName,
+    venueName: show.venueName,
+    date: show.date,
+  });
 
   return (
     <div className="space-y-6">
@@ -113,7 +119,10 @@ export function PublicShowView({
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>
                 <Link
-                  href={`/venues/${show.venueId}`}
+                  href={venuePath(show.venueId, {
+                    name: show.venueName,
+                    city: show.venueCity,
+                  })}
                   className="font-medium hover:text-primary"
                 >
                   {show.venueName}
@@ -139,7 +148,11 @@ export function PublicShowView({
         <section>
           <h2 className="mb-3 text-lg font-semibold">Posters &amp; Prints</h2>
           <Link
-            href={`/posters/${show.posterId}`}
+            href={posterPath(show.posterId, {
+              artistName: show.primaryArtistName,
+              venueName: show.venueName,
+              year: Number(show.date.slice(0, 4)) || undefined,
+            })}
             className="inline-block w-48 rounded-lg border border-white/10 transition-transform duration-300 hover:scale-[1.02] sm:w-56"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -178,7 +191,7 @@ export function PublicShowView({
               return (
                 <li key={performer.artistId}>
                   <Link
-                    href={`/artists/${performer.artistId}`}
+                    href={artistPath(performer.artistId, performer.name)}
                     className="group flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent"
                   >
                     <span className="font-medium group-hover:text-primary">

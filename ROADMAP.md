@@ -276,6 +276,37 @@ analysis matches; per-field accept-all.
   chip on their page + can edit their website; posterography records
   stay community-editable and moderated.
 
+### Phase 2.98 — Technical SEO + archive search  ✅ (shipped; migration 0025)
+- Human-readable canonical URLs (lib/paths.ts): /posters|shows|artists|
+  venues/<id>/<slug> — slug from real record fields (performer-venue-
+  year / -date, name-city). Every pre-slug URL keeps working: bare-id
+  and stale-slug requests 308-redirect to the canonical, canonical tags
+  + JSON-LD + sitemap all emit the slugged URL, and the main public
+  surfaces (home, browse pages, public views, show/artist/poster pages)
+  link sluged directly. Poster-artist pages were already slugged.
+- Sitemap: slugged URLs with image entries; share-link collections
+  REMOVED per "no private collections in sitemaps" (/c/ and /walls/ are
+  now noindex + robots-disallowed but stay shareable); shows still
+  gated on having a poster so thin pages stay out.
+- robots.txt: added /search, /c/, /walls/, /wantlist, /activity,
+  /contribute to the personal/thin disallow list.
+- Filtered list views: /posters, /shows, /artists, /venues,
+  /poster-artists all carry a static canonical to their base path, so
+  ?q=/&year=/&layout= combinations never index as duplicates; the
+  browse pages gained unique titles/descriptions + CollectionPage
+  JSON-LD (counts only where the real total is known).
+- Search (/search, ⌘K palette hands off to it, SearchAction JSON-LD
+  points at it, noindex): lib/search.ts — typo-tolerant trigram
+  scoring in-process over bounded selects (no extension required),
+  venue aliases (0018) + NEW performer aliases (artist_alias, 0025,
+  auto-recorded on admin merges), partial matches, year/month/exact-
+  date parsing, combined queries ("Cursive 2012 Bowery Ballroom" →
+  the night where performer + venue + year line up), results grouped
+  Shows / Posters / Performers / Venues / Poster artists, ranked by
+  term coverage only — no popularity weighting.
+- Scale-up path (not needed at current size): pg_trgm GIN indexes and
+  SQL-side similarity once tables outgrow in-process scoring.
+
 ### Phase 3 — Design-first browse & dedup
 - /posters browse groups copies under designs (toggle, then default).
 - Merge tool for duplicate designs (owner-safe: re-points design_id,

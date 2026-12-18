@@ -101,6 +101,21 @@ export const artists = pgTable(
   (t) => [uniqueIndex("artist_name_idx").on(t.name)],
 );
 
+/** Performer aliases (drizzle/0025): alternate spellings and names
+ * folded in by admin merges, so search and future imports resolve old
+ * names to the canonical performer. Mirrors venue_alias. */
+export const artistAliases = pgTable(
+  "artist_alias",
+  {
+    artistId: text("artist_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    alias: text("alias").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.artistId, t.alias] })],
+);
+
 export const venues = pgTable(
   "venue",
   {

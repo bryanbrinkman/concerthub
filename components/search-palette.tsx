@@ -106,8 +106,12 @@ export function SearchPalette({ items }: { items: SearchItem[] }) {
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setActiveIndex((i) => Math.max(i - 1, 0));
-              } else if (e.key === "Enter" && results[activeIndex]) {
-                go(results[activeIndex].href);
+              } else if (e.key === "Enter") {
+                if (results[activeIndex]) {
+                  go(results[activeIndex].href);
+                } else if (query.trim()) {
+                  go(`/search?q=${encodeURIComponent(query.trim())}`);
+                }
               }
             }}
             placeholder="Search an artist, venue, show, poster, or poster artist…"
@@ -120,7 +124,8 @@ export function SearchPalette({ items }: { items: SearchItem[] }) {
         <div className="max-h-[50vh] overflow-y-auto p-1.5">
           {results.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              Nothing matches &quot;{query}&quot;
+              Nothing here matches &quot;{query}&quot; — try the full archive
+              below (it handles typos and combined queries).
             </p>
           ) : (
             results.map((item, index) => (
@@ -145,6 +150,16 @@ export function SearchPalette({ items }: { items: SearchItem[] }) {
               </button>
             ))
           )}
+          {query.trim() ? (
+            <button
+              type="button"
+              onClick={() => go(`/search?q=${encodeURIComponent(query.trim())}`)}
+              className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-lg border-t border-border px-3 py-2.5 text-left text-sm text-primary transition-colors hover:bg-accent"
+            >
+              <Search className="h-3.5 w-3.5" />
+              Search the full archive for &quot;{query.trim()}&quot;
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

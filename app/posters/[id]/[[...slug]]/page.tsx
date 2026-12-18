@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowUpRight, ChevronLeft, Pencil } from "lucide-react";
 import { and, eq, ne, or } from "drizzle-orm";
 
@@ -29,6 +29,7 @@ import { StateBadge } from "@/components/state-badge";
 import { JsonLd } from "@/components/json-ld";
 import { ReportFlag } from "@/components/report-flag";
 import { getPublicPoster } from "@/lib/public";
+import { givenSlug, posterPath, posterSlug } from "@/lib/paths";
 import {
   breadcrumbJsonLd,
   posterJsonLd,
@@ -38,7 +39,7 @@ import {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
 }) {
   const { id } = await params;
   const poster = await getPublicPoster(id);
@@ -56,7 +57,7 @@ export async function generateMetadata({
   return routeMetadata({
     title,
     description,
-    path: `/posters/${id}`,
+    path: posterPath(id, poster),
     image: poster.imageUrl,
   });
 }
@@ -92,9 +93,9 @@ interface PosterRecord {
 export default async function PosterRecordPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; slug?: string[] }>;
 }) {
-  const { id } = await params;
+  const { id, slug } = await params;
   const archive = await getArchive();
   const db = getDb();
   const viewerId = await currentUserId();
@@ -194,6 +195,14 @@ export default async function PosterRecordPage({
     }
   }
   if (!record) notFound();
+
+  // Canonical human-readable URL: /posters/<id>/<artist-venue-year>.
+  // Bare-id and stale-slug URLs permanently redirect, so every URL ever
+  // shared keeps working while search engines see one canonical.
+  const canonicalSlug = posterSlug(record);
+  if (canonicalSlug && givenSlug(slug) !== canonicalSlug) {
+    permanentRedirect(`/posters/${id}/${canonicalSlug}`);
+  }
 
   // Poster type + tour name for DB-loaded records (isolated: a pending
   // migration must not break the page).
@@ -546,7 +555,7 @@ export default async function PosterRecordPage({
         data={[
           posterJsonLd({
             title: record.title,
-            path: `/posters/${record.id}`,
+            path: posterPath(record.id, record),
             designer: record.designer,
             year: record.year,
             image: record.images[0],
@@ -556,7 +565,7 @@ export default async function PosterRecordPage({
           }),
           breadcrumbJsonLd([
             { name: "Posters", path: "/posters" },
-            { name: record.title, path: `/posters/${record.id}` },
+            { name: record.title, path: posterPath(record.id, record) },
           ]),
         ]}
       />

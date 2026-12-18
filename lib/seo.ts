@@ -155,7 +155,7 @@ export function websiteJsonLd(): Record<string, unknown> {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${BASE_URL}/shows?q={search_term_string}`,
+        urlTemplate: `${BASE_URL}/search?q={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
     },
@@ -211,6 +211,25 @@ export function venueJsonLd(input: {
     name: input.name,
     url: canonical(input.path),
     address: locationLine(input.city, input.region, input.country) || undefined,
+  });
+}
+
+/** CollectionPage for a public browse/index route. */
+export function collectionPageJsonLd(input: {
+  name: string;
+  description: string;
+  path: string;
+  /** Real record count backing the page (omit when unknown). */
+  numberOfItems?: number;
+}): Record<string, unknown> {
+  return prune({
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: input.name,
+    description: input.description,
+    url: canonical(input.path),
+    isPartOf: { "@type": "WebSite", name: SITE, url: BASE_URL },
+    numberOfItems: input.numberOfItems,
   });
 }
 

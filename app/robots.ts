@@ -28,6 +28,12 @@ export default function robots(): MetadataRoute.Robots {
           "/import",
           "/login",
           "/trading", // Trading Post — personal interest actions
+          "/search", // internal search results — no thin SERP-in-SERP pages
+          "/c/", // share-link collection views — reachable, not advertised
+          "/walls/", // share-link wall arrangements
+          "/wantlist", // personal
+          "/activity", // personalized feed
+          "/contribute", // signed-in work queue
         ],
       },
     ],
